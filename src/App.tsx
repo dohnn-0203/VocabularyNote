@@ -1,0 +1,204 @@
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowUp } from 'lucide-react'
+import type { Book, Filter, Library, Sort, Word } from './model'
+import { filterWords, groups, key, localDate, newId, parseLibrary, questionsFor, record, selectWords, shuffle } from './model'
+import { sampleLibrary } from './sample'
+import { Confirm, Feedback, Modal } from './ui'
+import { Header, Hero, Sidebar } from './Navigation'
+import { WordList } from './WordList'
+import { EditBook, EditWord, GoalDialog, Settings } from './Editors'
+import { QuizOptions, Study } from './Study'
+import type { Session } from './Study'
+import { History } from './History'
+
+type Dialog =
+  | { type: 'drawer' | 'settings' | 'goal' | 'quiz' }
+  | { type: 'editWord', word?: Word }
+  | { type: 'editBook', book?: Book }
+  | { type: 'deleteBook', book: Book }
+  | { type: 'deleteWord', word: Word }
+  | { type: 'study', session: Session }
+
+function initial() {
+  try {
+    const json = localStorage.getItem(key)
+    const lib = json ? parseLibrary(json) : sampleLibrary()
+    const last = localStorage.getItem(key + '.active') ?? ''
+    const active = lib.books.some(b => b.id === last) || Object.hasOwn(groups, last) ? last : lib.books[0].id
+    return { lib, active, grid: localStorage.getItem(key + '.grid') === 'true', error: false }
+  } catch {
+    const lib = sampleLibrary()
+    return { lib, active: lib.books[0].id, grid: false, error: true }
+  }
+}
+
+function BackToTop() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setVisible(window.scrollY > 560)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  return visible ? <button className="icon to-top" onClick={() => window.scrollTo(0, 0)} aria-label="맨 위로"><ArrowUp size={20} /></button> : null
+}
+
+export function App() {
+  const [start] = useState(initial)
+  const [lib, setLib] = useState(start.lib)
+  const [group, setGroup] = useState(start.active)
+  const [grid, setGrid] = useState(start.grid)
+  const [blocked, setBlocked] = useState(start.error)
+  const [error, setError] = useState('')
+  const [history, setHistory] = useState(false)
+  const [search, setSearch] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [filter, setFilter] = useState<Filter>('전체')
+  const [sort, setSort] = useState<Sort>('최신순')
+  const [order, setOrder] = useState<string[]>([])
+  const [hide, setHide] = useState(false)
+  const [dialog, setDialog] = useState<Dialog>()
+  const [toast, setToast] = useState<{ text: string }>()
+  const [date, setDate] = useState(() => localDate())
+  const notify = (text: string) => setToast({ text })
+  function close() {
+    window.speechSynthesis?.cancel()
+    setDialog(undefined)
+  }
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(undefined), 2400)
+    return () => clearTimeout(timer)
+  }, [toast])
+  useEffect(() => {
+    const timer = setInterval(() => setDate(localDate()), 30000)
+    return () => clearInterval(timer)
+  }, [])
+  useEffect(() => {
+    if (blocked) return
+    try {
+      localStorage.setItem(key, JSON.stringify(lib))
+      localStorage.setItem(key + '.active', group)
+      localStorage.setItem(key + '.grid', String(grid))
+      setError('')
+    } catch {
+      setError('저장 공간이 부족하거나 차단되어 변경 사항을 저장하지 못했어요. 설정에서 파일로 백업해 주세요.')
+    }
+  }, [lib, group, grid, blocked])
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key !== key || !event.newValue) return
+      try {
+        const next = parseLibrary(event.newValue)
+        setLib(next)
+        setGroup(current => Object.hasOwn(groups, current) || next.books.some(b => b.id === current) ? current : next.books[0].id)
+        setDialog(undefined)
+        setToast({ text: '다른 탭에서 변경한 내용을 불러왔어요.' })
+      } catch { setBlocked(true) }
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+  const query = search.trim()
+  const book = !query ? lib.books.find(b => b.id === group) : undefined
+  const title = query ? '“' + query + '” 검색 결과' : book?.name ?? groups[group]
+  const selected = selectWords(lib.words, group, query)
+  const learned = selected.filter(w => w.known).length
+  const visible = filterWords(selected, filter, sort, order)
+  function changeSort(sort: Sort) {
+    setSort(sort)
+    if (sort === '무작위순') setOrder(shuffle(lib.words.map(w => w.id)))
+  }
+  function showPage(toHistory: boolean) {
+    setHistory(toHistory); setSearch(''); setSearching(false); setFilter('전체')
+    close(); window.scrollTo(0, 0)
+  }
+  function choose(id: string) {
+    setGroup(id); setHide(false); showPage(false)
+  }
+  function handleSearch(value: string) {
+    setSearch(value); setFilter('전체')
+    if (value) { setHistory(false); window.scrollTo(0, 0) }
+  }
+  function quiz(words: Word[], limit = 10) {
+    if (words.length) setDialog({ type: 'study', session: { mode: 'quiz', items: questionsFor(words, lib.words, limit) } })
+  }
+  function saveBook(draft: Book) {
+    const existed = lib.books.some(b => b.id === draft.id)
+    setLib({ ...lib, books: existed ? lib.books.map(b => b.id === draft.id ? draft : b) : [...lib.books, draft] })
+    choose(draft.id); notify(existed ? '단어장을 수정했어요.' : '새 단어장을 만들었어요.')
+  }
+  function saveWord(w: Word) {
+    const existing = lib.words.find(row => row.id === w.id)
+    const words = existing ? lib.words.map(row => row.id === w.id ? w : row) : [w, ...lib.words]
+    setLib({ ...lib, words })
+    if (!existing || existing.bookId !== w.bookId) { choose(w.bookId); setSort('최신순') }
+    else close()
+    notify(existing ? '단어를 수정했어요.' : '단어를 추가했어요.')
+  }
+  function deleteBook(b: Book) {
+    const books = lib.books.filter(row => row.id !== b.id)
+    if (!books.length) books.push({ id: newId(), name: '내 단어장', color: 0 })
+    setLib({ ...lib, books, words: lib.words.filter(w => w.bookId !== b.id) })
+    choose(books[0].id); notify('단어장을 삭제했어요.')
+  }
+  function openGoal() { setDialog({ type: 'goal' }) }
+  function settings() { setDialog({ type: 'settings' }) }
+  function answer(word: Word, success: boolean, mode: 'quiz' | 'cards' | 'check') {
+    const day = localDate()
+    setDate(day)
+    setLib(prev => record(prev, word.id, success, mode, day))
+  }
+  function replaceLibrary(next: Library, replace: boolean) {
+    setLib(next)
+    if (replace) { setBlocked(false); choose(next.books[0].id) }
+    close(); notify('저장했어요.')
+  }
+  const sidebar = <Sidebar lib={lib} group={query || history ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
+    createBook={() => setDialog({ type: 'editBook' })} editGoal={openGoal} />
+  return <Feedback.Provider value={{ speed: lib.speed, notify }}>
+    <Header name={lib.name} history={history} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
+      onMenu={() => setDialog({ type: 'drawer' })} settings={settings} search={search} onSearch={handleSearch}
+      searching={searching} setSearching={setSearching} />
+    {(blocked || error) && <div className="save-warning" role="alert">
+      {error || '저장된 데이터를 읽을 수 없어 임시로 열었어요. 설정에서 백업을 불러올 수 있어요.'}
+      <button onClick={settings}>설정 열기</button>
+    </div>}
+    <div className="container layout">
+      {sidebar}
+      <main>
+        {history ? <History lib={lib} editGoal={openGoal} /> : <>
+          <Hero book={book} title={title} total={selected.length} learned={learned} words={visible}
+            edit={() => setDialog({ type: 'editBook', book })} remove={() => book && setDialog({ type: 'deleteBook', book })}
+            onCards={() => setDialog({ type: 'study', session: { mode: 'cards', items: visible.map(word => ({ word, choices: [] })) } })}
+            onQuiz={() => quiz(visible)} />
+          <WordList words={visible} total={selected.length} learned={learned} filter={filter} onFilter={setFilter}
+            sort={sort} onSort={changeSort} grid={grid} onGrid={setGrid} hide={hide} onHide={() => setHide(!hide)}
+            group={group} searching={!!query} onEdit={word => setDialog({ type: 'editWord', word })}
+            onCheck={w => w.known ? setLib({ ...lib, words: lib.words.map(x => x.id === w.id ? { ...x, known: false } : x) }) : answer(w, true, 'check')}
+            onStar={w => setLib({ ...lib, words: lib.words.map(x => x.id === w.id ? { ...x, starred: !w.starred } : x) })}
+            onDelete={word => setDialog({ type: 'deleteWord', word })} />
+        </>}
+      </main>
+    </div>
+    <BackToTop />
+    {dialog?.type === 'drawer' && <Modal title="단어장 목록" onClose={close} className="drawer">{sidebar}</Modal>}
+    {dialog?.type === 'settings' && <Settings lib={lib} onSave={replaceLibrary} onClose={close} />}
+    {dialog?.type === 'goal' && <GoalDialog goal={lib.goal} onSave={goal => { setLib({ ...lib, goal }); close() }} onClose={close} />}
+    {dialog?.type === 'editBook' && <EditBook book={dialog.book} books={lib.books} onSave={saveBook} onClose={close} />}
+    {dialog?.type === 'editWord' && <EditWord word={dialog.word} active={group} lib={lib} onSave={saveWord} onClose={close} prefill={query} />}
+    {dialog?.type === 'deleteBook' && <Confirm title="단어장을 삭제할까요?" accept="삭제" onClose={close}
+      message={`‘${dialog.book.name}’ 단어장과 안에 든 단어 ${selected.length}개가 모두 삭제돼요. 삭제 후에는 되돌릴 수 없어요.`}
+      onAccept={() => deleteBook(dialog.book)} />}
+    {dialog?.type === 'deleteWord' && <Confirm title="단어를 삭제할까요?" accept="삭제" onClose={close}
+      message={`‘${dialog.word.term}’ 단어가 단어장에서 삭제돼요.`} onAccept={() => {
+        setLib({ ...lib, words: lib.words.filter(w => w.id !== dialog.word.id) }); close(); notify('단어를 삭제했어요.')
+      }} />}
+    {dialog?.type === 'quiz' && <QuizOptions lib={lib} group={group} onStart={quiz} onClose={close} />}
+    {dialog?.type === 'study' && <Study session={dialog.session} pool={lib.words} onClose={close}
+      onAnswer={(word, success) => answer(word, success, dialog.session.mode)} />}
+    {toast && createPortal(<div className="toast" role="status">{toast.text}</div>,
+      (dialog && document.querySelector('dialog[open]')) ?? document.body)}
+  </Feedback.Provider>
+}

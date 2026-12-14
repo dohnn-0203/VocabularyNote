@@ -1,0 +1,205 @@
+@media (max-width: 1170px) {
+  :root { --side: 222px; --gap: 22px }
+  .container { width: calc(100% - 52px) }
+  .library { padding-inline: 10px }
+  .nav-item { gap: 10px; padding-inline: 11px }
+  .hero { padding-inline: 30px }
+  .mascot { max-width: 46%; right: 3.2% }
+  .flight { right: 40%; width: 16% }
+  .word-row { column-gap: 13px; padding-inline: 15px 12px; grid-template-columns: 34px minmax(0, 29%) minmax(0, 1fr) auto }
+  .word-actions { gap: 7px }
+  .toolbar { padding-inline: 21px 18px }
+  .term { font-size: 20px }
+  .goal { padding-inline: 19px }
+  .search-field { width: 238px }
+}
+@media (max-width: 1020px) {
+  :root { --side: 206px; --gap: 18px }
+  .container { width: calc(100% - 40px) }
+  .search-field { width: 205px }
+  .profile { margin-left: 18px }
+  .topbar nav { gap: 26px }
+  .layout { margin-top: 22px }
+  .hero { padding: 24px }
+  .hero-meter { width: 258px }
+  .mascot { bottom: -13px }
+  .flight { top: 14%; right: 41%; width: 13% }
+  .nav-item { padding: 0 9px; gap: 8px; font-size: 14px }
+  .goal-info { gap: 10px }
+  .word-row { column-gap: 9px; padding-inline: 10px 7px; grid-template-columns: 34px minmax(0, 30%) minmax(0, 1fr) auto }
+  .term-line { gap: 6px }
+  .term { font-size: 18px }
+  .definition { font-size: 15px }
+  .example { font-size: 14px }
+  .word-actions { gap: 0 }
+  .tabs { gap: 20px }
+  .hero-actions .btn { padding-inline: 17px }
+}
+@media (max-width: 900px) {
+  :root { --side: 164px }
+  .container { width: min(780px, 100% - 40px) }
+  .topbar { height: 68px }
+  .topbar nav { gap: 18px }
+  .topbar nav button { font-size: 15px }
+  .topbar .mobile-menu { display: inline-flex; margin: 0 12px 0 -6px; color: #41475b }
+  .brand { font-size: 23px; gap: 7px }
+  .brand img { width: 33px; height: 33px }
+  .search-field { width: 185px }
+  .profile svg { display: none }
+  .layout { display: block }
+  .layout > aside { display: none }
+  .drawer { margin: 0; max-height: none; height: 100dvh; width: min(320px, 86vw); border-radius: 0 24px 24px 0 }
+  .drawer .modal-body { padding: 22px 18px 42px }
+  .drawer header { margin: 0 8px 13px }
+  .drawer h2 { font-size: 20px }
+  .drawer .library { border: none; padding: 0; box-shadow: none }
+  .drawer .books-header h2 { font-size: 15px }
+  .drawer .goal h2 { font-size: 17px }
+  .drawer .nav-item { padding: 0 15px; font-size: 16px; gap: 13px }
+  .hero { padding: 26px 29px }
+  .mascot { bottom: -20px }
+  .term { font-size: 20px }
+  .word-row { column-gap: 14px; padding-inline: 13px 10px }
+  .word-actions { gap: 6px }
+}
+@media (max-width: 760px) {
+  .topbar nav { position: fixed; width: 100%; inset: auto 0 0; background: white; border-top: 1px solid #e7e9f1; height: auto; padding-bottom: env(safe-area-inset-bottom); gap: 0; z-index: 9 }
+  .topbar nav button { flex: 1; flex-direction: column; padding: 10px 0 8px; gap: 4px; font-size: 12px; color: #858c9f; min-height: 62px }
+  .topbar nav button svg { display: block; height: 22px; width: 22px; stroke-width: 2 }
+  .topbar nav .current::after { display: none }
+  .search-field { width: min(38vw, 234px) }
+  .layout { margin-bottom: calc(88px + env(safe-area-inset-bottom)) }
+  .hero { padding: 22px 24px }
+  .hero h1 { font-size: 26px }
+  .word-row { column-gap: 9px; padding-inline: 10px 7px }
+  .tabs { gap: 16px }
+  .tabs button { font-size: 14px }
+  .tabs span { font-size: 13px }
+  .toolbar { padding-inline: 17px 12px }
+  .word-actions { gap: 0 }
+  .term { font-size: 18px }
+  .mascot { bottom: -9px; right: 2% }
+  .toast { bottom: calc(76px + env(safe-area-inset-bottom)) }
+  .to-top { bottom: calc(78px + env(safe-area-inset-bottom)) }
+}
+@media (max-width: 630px) {
+  .container { width: calc(100% - 32px) }
+  .topbar { height: 61px }
+  .topbar .mobile-menu { margin-right: 8px; width: 36px; height: 40px }
+  .brand { font-size: 22px; flex: 1; width: auto; gap: 5px; letter-spacing: -.9px }
+  .brand img { width: 30px; height: 30px }
+  .search-field { display: none }
+  .search-field input { font-size: 16px }
+  .topbar.searching :is(.brand, .mobile-search, .profile-menu) { display: none }
+  .topbar.searching .search-field { display: flex; flex: 1 }
+  .mobile-search { display: flex; color: var(--body); width: 40px; height: 40px }
+  .profile { margin-left: 8px }
+  .avatar { width: 34px; height: 34px }
+  .avatar img { width: 64px; left: -18px }
+  .layout { margin-top: 16px }
+  .hero { padding: 20px; border-radius: 18px }
+  .hero-content { width: 100%; max-width: none }
+  .hero-title { max-width: 66%; gap: 3px; margin: 0 0 13px }
+  .hero h1 { font-size: 23px }
+  .hero-title .icon { width: 31px; height: 31px }
+  .book-menu .popup { right: -37px }
+  .progress-title { font-size: 13px; gap: 7px }
+  .hero-meter { width: min(53%, 220px); gap: 8px; margin-top: 3px }
+  .hero-meter .track { height: 7px }
+  .hero-meter strong { font-size: 14px }
+  .hero-actions { gap: 10px; margin-top: 21px }
+  .hero-actions .btn { flex: 1; padding-inline: 10px; font-size: 14px; min-height: 41px; height: 41px; gap: 7px }
+  .mascot { bottom: 66px; width: 171px; max-width: 48%; right: 1.5% }
+  .sky::before { display: none }
+  .speaker { position: relative }
+  .speaker::before { position: absolute; content: ''; inset: -6px }
+  .flight { width: 14%; right: 39%; top: 12% }
+  .twinkles { top: 12% }
+  .list-heading { margin: 21px 0 12px; gap: 6px }
+  .list-heading h2 { font-size: 19px }
+  .list-heading h2 span { font-size: 17px; margin-left: 1px }
+  .list-heading > div { gap: 7px }
+  .list-heading .btn { font-size: 13px; gap: 5px; min-height: 40px; padding-inline: 11px; border-radius: 10px }
+  .list-heading .btn svg { width: 16px }
+  .toolbar { height: 54px; padding: 0 12px 0 17px }
+  .tabs { gap: 18px }
+  .tabs button { gap: 4px }
+  .tabs span { display: none }
+  .tabs [aria-pressed=true] span { display: inline }
+  .view-options i { margin-inline: 5px }
+  .view-options .icon { width: 30px }
+  .sort { height: 38px; width: 34px }
+  .sort svg:first-child { width: 19px; height: 19px }
+  .sort span, .sort svg:last-child { display: none }
+  .list-box { border-radius: 16px }
+  .word-row { padding: 14px 8px 17px; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; min-height: 0; column-gap: 7px; row-gap: 8px }
+  .word-row .star { width: 32px; height: 36px }
+  .star svg { width: 19px; height: 19px }
+  .word-actions { grid-column: 3; grid-row: 1 }
+  .word-actions .icon { height: 38px; width: 36px }
+  .check span { height: 22px; width: 22px }
+  .word-info, .translation { grid-column: 2 / -1; padding-right: 11px; gap: 5px }
+  .term-line { gap: 9px; min-height: 36px }
+  .term { font-size: 20px }
+  .phonetic { margin-top: 0; font-size: 13px }
+  .definition { font-size: 15px }
+  .part { font-size: 11px; margin-right: 7px }
+  .example { font-size: 14px }
+  .translation { margin-top: 1px; font-size: 13px; gap: 7px }
+  .grid-view .words { gap: 9px; padding: 10px }
+  .grid-view .word-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 7px 14px; min-width: 0; position: relative }
+  .grid-view .word-actions { position: absolute; top: 8px; right: 4px; gap: 0 }
+  .grid-view .word-actions .icon { width: 30px }
+  .grid-view .headword, .grid-view .word-info, .grid-view .translation { width: 100%; padding-inline: 4px; max-width: 100% }
+  .grid-view .term-line { flex-wrap: wrap; gap: 5px }
+  .grid-view .term { font-size: 16px }
+  .grid-view .speaker { width: 25px; height: 25px }
+  .grid-view .example, .grid-view .phonetic { font-size: 12px }
+  .grid-view .definition { font-size: 14px }
+  .grid-view .part { font-size: 10px; padding-inline: 5px }
+  .grid-view .word-row:nth-child(odd) .popup { right: -20px }
+  .grid-view .translation { flex-wrap: wrap }
+  .modal:not(.drawer) .modal-body { padding: 20px }
+  .modal:not(.drawer) { max-height: calc(100dvh - 24px) }
+  .modal h2 { font-size: 20px }
+  .modal form { gap: 14px }
+  .modal .form-pair { grid-template-columns: 1fr 96px; gap: 10px }
+  .modal .actions button, .data-tools .btn { padding-inline: 8px; font-size: 14px }
+  .quiz-feedback { font-size: 14px }
+  .history { padding: 20px 14px }
+  .history-title h1 { font-size: 20px }
+  .history-title button { padding-inline: 12px; font-size: 14px }
+  .history-stats { gap: 6px }
+  .history-stats div { padding: 14px 4px }
+  .history-stats span { flex-direction: column; gap: 3px; font-size: 13px }
+  .history-stats b { font-size: 20px }
+  .chart > div { font-size: 12px }
+}
+@media (max-width: 410px) {
+  .hero { padding: 18px 17px }
+  .hero h1 { font-size: 21px }
+  .mascot { width: 163px; bottom: 65px; right: -1% }
+  .tabs { gap: 16px }
+  .tabs [aria-pressed=true] span { display: none }
+  .view-options .icon { width: 29px }
+  .toolbar { padding-inline: 14px 9px }
+  .list-heading h2 { font-size: 18px }
+  .list-heading .btn { padding-inline: 10px }
+}
+@media (max-width: 360px) {
+  .container { width: calc(100% - 24px) }
+  .hero h1 { font-size: 19px }
+  .hero-title { max-width: 73% }
+  .flight { display: none }
+  .list-heading h2 span { display: none }
+  .list-heading .btn { padding-inline: 8px }
+  .list-heading > div { gap: 5px }
+  .tabs { gap: 13px }
+  .tabs button { font-size: 13px }
+  .view-options i { margin-inline: 1px }
+  .palette { gap: 7px }
+  .palette button { width: 29px; height: 29px }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important }
+}

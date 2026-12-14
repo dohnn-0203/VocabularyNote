@@ -1,0 +1,11 @@
+node_modules/
+.pnpm-store/
+dist/
+*.log
+.vite/
+qa/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+VocaNote-*.json

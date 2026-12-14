@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.webp binary
+VocaNote.html -diff linguist-generated=true
+pnpm-lock.yaml linguist-generated=true
