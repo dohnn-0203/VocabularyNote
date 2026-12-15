@@ -2,7 +2,7 @@ import { parseLibrary } from '../model.ts'
 import type { Library } from '../model.ts'
 
 export type Version = string | null
-export type Remote = { revision: Version, library: Library | null }
+export type Remote = { revision: Version, library: Library | null, offline?: boolean }
 export type Provider = 'email' | 'google' | 'password'
 export type Phase = 'saved' | 'pending' | 'saving' | 'offline' | 'conflict' | 'expired' | 'full' | 'invalid'
 type Snapshot = { library: Library, dirty: boolean, phase: Phase }
@@ -16,13 +16,14 @@ export class ApiError extends Error {
 }
 const isVersion = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 
-export function connect(url: string, token: string, onRevoke?: () => void): StorageApi {
+export function connect(url: string, token: string | {reference:string}, onRevoke?: () => void): StorageApi {
   async function request(method: 'GET' | 'PUT', revision?: Version, library?: Library) {
-    const headers: Record<string, string> = { Authorization: 'Bearer ' + token }
+    const headers: Record<string, string> = typeof token === 'string'
+      ? { Authorization: 'Bearer ' + token } : { 'X-VocaNote-Session':token.reference }
     if (method === 'GET' && revision) headers['If-None-Match'] = '"' + revision + '"'
     if (method === 'PUT') headers['Content-Type'] = 'application/json'
     const response = await fetch(url, {
-      method, headers, credentials: 'omit', cache: 'no-store', redirect: 'error',
+      method, headers, credentials: typeof token === 'string' ? 'omit' : 'same-origin', cache: 'no-store', redirect: 'error',
       signal: AbortSignal.timeout(18000),
       body: method === 'PUT' ? JSON.stringify({ revision, library }) : undefined,
     })
@@ -34,9 +35,10 @@ export function connect(url: string, token: string, onRevoke?: () => void): Stor
     async fetchLibrary(revision) {
       const data = await request('GET', revision)
       if (data === undefined && revision) return
-      if (data?.revision === null && data.library === null) return { revision: null, library: null }
+      const state = data?.offline === true ? { offline:true } : {}
+      if (data?.revision === null && data.library === null) return { revision: null, library: null, ...state }
       if (!isVersion(data?.revision)) throw new ApiError(422)
-      try { return { revision: data.revision, library: parseLibrary(JSON.stringify(data.library)) } }
+      try { return { revision: data.revision, library: parseLibrary(JSON.stringify(data.library)), ...state } }
       catch { throw new ApiError(422) }
     },
     async save(revision, library) {
@@ -54,10 +56,10 @@ export class LibrarySync {
   private view: Snapshot
   private running?: Promise<void>
   private listeners = new Set<() => void>()
-  constructor(api: StorageApi, library: Library, revision: Version) {
+  constructor(api: StorageApi, library: Library, revision: Version, offline = false) {
     this.api = api
     this.revision = revision
-    this.view = { library, phase: 'saved', dirty: false }
+    this.view = { library, phase: offline ? 'offline' : 'saved', dirty: false }
   }
   snapshot = () => this.view
   subscribe = (listener: () => void) => {
@@ -90,6 +92,7 @@ export class LibrarySync {
     try {
       if (!this.view.dirty || resolve) {
         const remote = await this.api.fetchLibrary(resolve ? undefined : this.revision)
+        if (remote?.offline) { this.publish({ phase:'offline' }); return }
         if (remote && remote.revision !== this.revision) {
           if (!remote.library) throw new ApiError(422)
           if (initial !== this.view.library || (this.view.dirty && !resolve)) {

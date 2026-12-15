@@ -81,8 +81,9 @@ test('owner login requires matching PKCE state, nonce and a successful library r
     const payload = { nonce: target.searchParams.get('nonce'), exp: Date.now()/1000 + 3600 }
     const credential = 'test.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.test'
     mock.mock.mockImplementation(async url => {
-      if (url === '/_local/members/google') return Response.json({state:'admin'})
-      assert.ok(url.endsWith('/library/google'))
+      if (url === '/_local/members/google') return Response.json({state:'admin',provider:'google',
+        reference:crypto.randomUUID(),expires:Date.now()+36000000,label:''})
+      assert.equal(url,'/_local/members/library')
       if (!accepted) return new Response(null, { status: 403 })
       return Response.json({ revision: null, library: null })
     })

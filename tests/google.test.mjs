@@ -24,9 +24,12 @@ test('same-tab Google sign-in clears the fragment, rejects mismatches and restor
     if (url.endsWith('/members/google')) {
       assert.equal(opts.method,'POST')
       if (JSON.parse(opts.body).intent === 'signup') return Response.json({state:'pending'})
-      return Response.json({state:'admin'})
+      return Response.json({state:'admin',provider:'google',reference:crypto.randomUUID(),expires:Date.now()+36000000,label:''})
     }
-    assert.ok(url.endsWith('/library/google'))
+    assert.equal(url,'/api/members/library')
+    assert.equal(opts.credentials,'same-origin')
+    assert.equal(opts.headers.Authorization,undefined)
+    assert.ok(opts.headers['X-VocaNote-Session'])
     assert.equal(opts.method,'GET')
     reads++
     return Response.json({revision:null,library:null})

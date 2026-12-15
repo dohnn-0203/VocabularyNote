@@ -106,7 +106,8 @@ export function Login({ initial, failure, onClose, history, onSession }: Props) 
       <div className="auth-switch">{signup ? '이미 가입하셨나요?' : '처음 오셨나요?'}
         <button className="text-link" disabled={busy} onClick={() => change(signup ? 'login' : 'signup')}>{signup ? '로그인' : '회원가입'}</button>
       </div>
-      {!signup && <p className="hint">로그인 전에 담은 단어는 개인 단어장으로 옮겨지지 않아요.</p>}
+      {!signup && <p className="hint">로그인 후 10시간이 지나면 자동으로 로그아웃돼요.<br />
+        로그인 전에 담은 단어는 개인 단어장으로 옮겨지지 않아요.</p>}
     </>}
   </Modal>
 }

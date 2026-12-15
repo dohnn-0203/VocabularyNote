@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { publicSettings } from '../tools/local-login.mjs'
 import { createMembers, googleVerifier } from './members.mjs'
+import { sessionRequest } from './session.mjs'
+import { localOwnerLibrary } from './owner.mjs'
 
 export function sqliteStore(path) {
   const db = new DatabaseSync(path)
@@ -32,7 +34,8 @@ export function memberMiddleware(service) {
   return async function handle(req, res, next) {
     if (!req.url?.startsWith('/_local/members/')) return next()
     const path = req.url.slice('/_local/members/'.length)
-    const send = (status, body) => {
+    const send = (status, body, cookie) => {
+      if (cookie) res.setHeader('Set-Cookie', cookie)
       res.writeHead(status, { 'Content-Type':'application/json', 'Cache-Control':'private, no-store',
         'Cross-Origin-Resource-Policy':'same-origin','X-Content-Type-Options':'nosniff' })
       res.end(body === undefined ? undefined : JSON.stringify(body))
@@ -54,9 +57,10 @@ export function memberMiddleware(service) {
         parts.push(chunk)
       }
       const input = size ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}
-      const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1]
-      const reply = await service({ path, method:req.method, input, bearer, match:req.headers['if-none-match'] })
-      send(reply.status, reply.body)
+      const reply = await sessionRequest(service, { path, method:req.method, input,
+        authorization:req.headers.authorization, cookie:req.headers.cookie,
+        reference:req.headers['x-vocanote-session'], match:req.headers['if-none-match'] }, false)
+      send(reply.status, reply.body, reply.cookie)
     } catch (e) { send(e instanceof SyntaxError ? 400 : 503) }
   }
 }
@@ -68,10 +72,11 @@ export function localMembers(root) {
     if (!service) {
       const admin = readFileSync(resolve(privateDir,'members','owner.txt'),'utf8').trim().toLowerCase()
       if (!admin || !admin.includes('@')) throw Error('Missing membership settings')
-      const { googleClient } = publicSettings(readFileSync(resolve(privateDir,'aws','VocaNote-connection.json'),'utf8'))
+      const { googleClient, apiId, region } = publicSettings(readFileSync(resolve(privateDir,'aws','VocaNote-connection.json'),'utf8'))
       mkdirSync(resolve(privateDir,'members'),{recursive:true})
       store = sqliteStore(resolve(privateDir,'members','development.sqlite'))
-      service = createMembers({store, owner:admin, verifyGoogle:googleVerifier(googleClient)})
+      const ownerLibrary = localOwnerLibrary('https://' + apiId + '.execute-api.' + region + '.amazonaws.com/')
+      service = createMembers({store, owner:admin, verifyGoogle:googleVerifier(googleClient), ownerLibrary})
     }
     return service(request)
   })

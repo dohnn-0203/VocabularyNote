@@ -10,7 +10,7 @@ const fail = (status, error) => result(status, { error })
 const invalid = () => fail(401, 'invalid')
 const maxBytes = 5_000_000
 const tag = /^[a-f0-9]{64}$/
-const sessionMs = 3600_000
+const sessionMs = 10 * 60 * 60 * 1000
 
 // Only download signing keys from Google's fixed endpoint. Never follow a URL from a token.
 export function googleVerifier(client, fetchKeys = fetch) {
@@ -57,7 +57,30 @@ async function passwordHash(password, salt) {
   return bytes.toString('hex')
 }
 
-export function createMembers({ store, owner, verifyGoogle, clock = Date.now }) {
+export function createMembers({ store, owner, verifyGoogle, ownerLibrary, clock = Date.now }) {
+  const ownerId = owner && digest('owner:' + owner)
+  const isOwner = row => !!ownerId && row.id === ownerId && row.state === 'admin' && row.kind === 'google'
+  function profile(row, expires) {
+    return {state:row.state, provider:row.kind, expires, label:row.label}
+  }
+  async function issue(row, googleProof) {
+    const secret = random()
+    const hash = digest(secret)
+    const now = clock()
+    const expires = now + sessionMs
+    const sessions = row.sessions.filter(s => s.expires > now).slice(-4)
+    sessions.push({ hash, expires })
+    const bridge = isOwner(row) && ownerLibrary?.open ? ownerLibrary : undefined
+    await bridge?.open(hash, googleProof, expires)
+    if (!await store.put({...row, sessions},row.tag)) {
+      await bridge?.logout(hash)
+      return fail(409,'changed')
+    }
+    if (bridge) {
+      for (const prior of row.sessions) if (!sessions.includes(prior)) await bridge.logout(prior.hash)
+    }
+    return result(200, {...profile(row,expires), session:row.id + '.' + secret})
+  }
   const attempts = new Map()
   let hashing = 0
   function limited(key, limit) {
@@ -76,14 +99,16 @@ export function createMembers({ store, owner, verifyGoogle, clock = Date.now }) 
     if (!['signup','login'].includes(input.intent)) return fail(400,'input')
     const signup = input.intent === 'signup'
     if (limited('auth:' + ip, 30)) return fail(429,'slow')
-    let id, label, credentials, existing, expires = clock() + sessionMs
+    let id, label, credentials, existing
     if (path === 'google') {
       const identity = await verifyGoogle(bearer)
       if (!identity) return invalid()
-      if (owner && identity.email === owner) return result(200, {state:'admin'})
+      if (owner && identity.email === owner) {
+        const current = await store.get(ownerId)
+        return issue(current ?? {id:ownerId, kind:'google', label:'', state:'admin', sessions:[]}, bearer)
+      }
       id = digest('google:' + identity.sub)
       label = identity.email
-      expires = Math.min(expires,identity.expires)
       existing = await store.get(id)
     } else {
       const { username, password } = input
@@ -117,16 +142,10 @@ export function createMembers({ store, owner, verifyGoogle, clock = Date.now }) 
     if (existing.state === 'pending') return result(200,{state:'pending'})
     if (existing.state !== 'active') return invalid()
     if (signup) return fail(409,'registered')
-    const secret = random()
-    const sessions = existing.sessions.filter(s => s.expires > clock()).slice(-4)
-    sessions.push({ hash:digest(secret), expires })
-    if (!await store.put({...existing, sessions, label},existing.tag)) return fail(409,'changed')
-    return result(200, {state:'active', label, expires, session:id + '.' + secret})
+    return issue({...existing,label})
   }
 
-  async function manage(method, input, bearer) {
-    const identity = await verifyGoogle(bearer)
-    if (!identity || !owner || identity.email !== owner) return fail(403,'forbidden')
+  async function manage(method, input) {
     if (method === 'GET') {
       const rows = await store.list()
       return result(200, { members:rows.filter(r => ['active','pending'].includes(r.state))
@@ -136,7 +155,7 @@ export function createMembers({ store, owner, verifyGoogle, clock = Date.now }) 
     if (method !== 'POST' || typeof id !== 'string' || !tag.test(id) ||
         !['approve','reject','remove'].includes(action)) return fail(400,'input')
     const row = await store.get(id)
-    if (!row || row.transition !== transition ||
+    if (!row || row.id === ownerId || !transition || row.transition !== transition ||
         row.state !== (action === 'remove' ? 'active' : 'pending')) return fail(409,'changed')
     // Changing membership invalidates every session, including sessions from a previous approval.
     const user = { ...row, state:action === 'approve' ? 'active' : 'guest',
@@ -150,16 +169,30 @@ export function createMembers({ store, owner, verifyGoogle, clock = Date.now }) 
     const [id,secret] = bearer.split('.')
     const row = await store.get(id)
     const hash = digest(secret)
-    if (!row || row.state !== 'active' ||
-        !row.sessions.some(s => s.hash === hash && s.expires > clock())) return fail(403,'revoked')
+    const session = row?.sessions.find(s => s.hash === hash)
+    if (!session || (!isOwner(row) && row.state !== 'active')) return fail(403,'revoked')
+    if (session.expires <= clock()) return fail(401,'expired')
+    if (isOwner(row) && ownerLibrary?.has && !ownerLibrary.has(hash)) return fail(401,'expired')
+    if (path === 'session' && method === 'GET') return result(200,profile(row,session.expires))
+    if (path === 'admin') return isOwner(row) ? manage(method,input) : fail(403,'forbidden')
     if (path === 'status' && method === 'GET') return result(204)
     if (path === 'logout' && method === 'POST') {
-      const sessions = row.sessions.filter(s => s.hash !== hash)
-      if (!await store.put({...row,sessions}, row.tag)) return fail(409,'changed')
-      return result(204)
+      let current = row
+      for (let retry = 0; retry < 3; retry++) {
+        const sessions = current.sessions.filter(s => s.hash !== hash)
+        if (await store.put({...current,sessions}, current.tag)) {
+          if (isOwner(row)) await ownerLibrary?.logout?.(hash)
+          return result(204)
+        }
+        current = await store.get(id)
+        if (!current?.sessions.some(s => s.hash === hash)) return result(204)
+      }
+      return fail(409,'changed')
     }
     if (path !== 'library') return fail(404,'missing')
+    if (isOwner(row) && !ownerLibrary) return fail(503,'unavailable')
     if (method === 'GET') {
+      if (isOwner(row)) return ownerLibrary.request({method,match,hash})
       if (!row.revision) return result(200,{revision:null, library:null})
       if (match === '"' + row.revision + '"') return result(204)
       return result(200,{revision:row.revision, library:JSON.parse(gunzipSync(Buffer.from(row.data,'base64'),
@@ -173,6 +206,7 @@ export function createMembers({ store, owner, verifyGoogle, clock = Date.now }) 
     const raw = JSON.stringify(library)
     if (Buffer.byteLength(raw) > maxBytes) return fail(413,'full')
     const revision = digest(raw)
+    if (isOwner(row)) return ownerLibrary.request({method,input,hash,raw,revision})
     if (row.revision === revision) return result(200,{revision})
     if ((row.revision ?? null) !== old) return fail(409,'changed')
     const data = gzipSync(raw).toString('base64')
@@ -185,7 +219,12 @@ export function createMembers({ store, owner, verifyGoogle, clock = Date.now }) 
   return async ({path, method, bearer = '', input = {}, ip = 'local', match}) => {
     try {
       if (!input || typeof input !== 'object' || Array.isArray(input)) return fail(400,'input')
-      if (path === 'admin') return await manage(method,input,bearer)
+      // Existing clients used Google's proof directly for administration during rollout.
+      if (path === 'admin' && !/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(bearer)) {
+        const identity = await verifyGoogle(bearer)
+        if (!owner || identity?.email !== owner) return fail(403,'forbidden')
+        return await manage(method,input)
+      }
       if (path === 'google' || path === 'password') {
         if (method !== 'POST') return fail(405,'method')
         return await authenticate(path,input,bearer,ip)

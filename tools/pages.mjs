@@ -24,6 +24,11 @@ const release = mkdtempSync(join(base, 'vocanote-pages-'))
 mkdirSync(join(release, 'assets'))
 for (const file of files) copyFileSync(join('dist', file), join(release, file))
 writeFileSync(join(release, 'signin.json'), JSON.stringify(routing))
+const gateway = readFileSync('server/pages.mjs','utf8').replace(
+  "import { sessionRequest } from './session.mjs'", () => readFileSync('server/session.mjs','utf8'))
+const memberUrl = 'https://' + routing.apiId + '.execute-api.' + routing.region + '.amazonaws.com/members/'
+writeFileSync(join(release, '_worker.js'), gateway + '\nexport default memberGateway(' + JSON.stringify(memberUrl) + ')\n')
+writeFileSync(join(release, '_routes.json'), JSON.stringify({version:1,include:['/api/members/*'],exclude:[]}))
 writeFileSync(join(release, '_headers'), [
   '/*',
   '  X-Content-Type-Options: nosniff',

@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { CloudCheck, CloudOff, CloudUpload, Download, LogIn, LogOut, ShieldCheck, UserRoundPlus, RefreshCw } from 'lucide-react'
 import { Confirm } from '../ui'
 import { Login } from './Login'
-import { MembershipError, type OpenLogin, type Intent } from './members'
+import { MembershipError, restoreSession, watchSession, type OpenLogin, type Intent } from './members'
 import { downloadLibrary } from '../Editors'
 import { consumeCallback, signOut } from './auth'
 import { canConnect } from './connection'
@@ -10,7 +10,7 @@ import type { Session } from './auth'
 import type { Phase } from './sync'
 
 
-const loginAttempt = consumeCallback()
+let loginAttempt = consumeCallback() ?? restoreSession()
 function subscribePage(notify: () => void) {
   window.addEventListener('hashchange', notify)
   return () => window.removeEventListener('hashchange', notify)
@@ -45,6 +45,7 @@ export function Notebook({ Workspace }: { Workspace: React.ComponentType<{ sessi
   }
   useEffect(() => {
     if (!pending) return
+    loginAttempt = undefined
     let active = true
     pending.then(next => {
       if (active) { setSession(next); setLogin(undefined); setPending(undefined) }
@@ -54,26 +55,15 @@ export function Notebook({ Workspace }: { Workspace: React.ComponentType<{ sessi
     return () => { active = false }
   }, [pending])
   useEffect(() => {
-    const member = session?.member
-    if (!member) return
-    function revoke() {
+    if (!session) return
+    return watchSession(session, reason => {
       setSession(undefined)
-      setLogin('login')
-      setError(new MembershipError('revoked'))
+      if (reason !== 'other-tab') {
+        setLogin('login')
+        setError(new MembershipError(reason))
+      }
       location.replace('#dictionary')
-    }
-    if (member.revoked.aborted) { revoke(); return }
-    const check = () => { if (!document.hidden) void member.check() }
-    member.revoked.addEventListener('abort',revoke)
-    const timer = setInterval(check, 30000)
-    window.addEventListener('focus',check)
-    document.addEventListener('visibilitychange',check)
-    return () => {
-      clearInterval(timer)
-      member.revoked.removeEventListener('abort',revoke)
-      window.removeEventListener('focus',check)
-      document.removeEventListener('visibilitychange',check)
-    }
+    })
   }, [session])
   if (pending) return <main className="connection"><img src="./duck.webp" alt="" width={150} />
     <h1>단어장을 불러오고 있어요</h1><button className="text-link" onClick={closeLogin}>돌아가기</button></main>
@@ -118,15 +108,14 @@ function CloudBar({ session, phase, dirty }: { session: Session, phase: Phase, d
       else if (sync.snapshot().phase === 'pending') void sync.run()
     }
     const interval = setInterval(poll, 60000)
-    const expiry = setTimeout(() => {
-      if (!sync.snapshot().dirty) endSession(session)
-      else void sync.run()
-    }, Math.max(session.expires - Date.now(), 0) + 1000)
+    const flush = setTimeout(() => {
+      if (sync.snapshot().dirty) void sync.run()
+    }, Math.max(session.expires - Date.now() - 15000, 0))
     window.addEventListener('focus', poll)
     window.addEventListener('online', poll)
     document.addEventListener('visibilitychange', visibility)
     return () => {
-      clearInterval(interval); clearTimeout(expiry)
+      clearInterval(interval); clearTimeout(flush)
       window.removeEventListener('focus', poll)
       window.removeEventListener('online', poll)
       document.removeEventListener('visibilitychange', visibility)

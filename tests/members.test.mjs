@@ -3,6 +3,7 @@ import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import test from 'node:test'
 import { memberMiddleware, sqliteStore } from '../server/local.mjs'
 import { createMembers, googleVerifier } from '../server/members.mjs'
+import { sessionRequest } from '../server/session.mjs'
 import { emptyLibrary } from '../src/model.ts'
 
 const owner = 'manager@example.test'
@@ -21,7 +22,7 @@ function setup(t) {
   const send = (path,bearer,input,method = input ? 'POST' : 'GET',match) => api({path,bearer,input,method,match})
   const list = async () => (await send('admin',admin)).body.members
   const decide = (action,{id,transition}) => send('admin',admin,{action,id,transition})
-  return { store, send, list, decide, reader, admin, advance() { now += 3600001 } }
+  return { store, api, send, list, decide, reader, admin, advance() { now += 36000001 } }
 }
 
 test('only the configured verified Google identity may inspect and decide requests', async t => {
@@ -92,7 +93,7 @@ test('ID accounts require approval, isolate saves, and lose all sessions on remo
   assert.equal((await save(second,revision)).status,403)
   assert.equal((await send('status',other)).status,204)
   advance()
-  assert.equal((await send('status',other)).status,403)
+  assert.equal((await send('status',other)).status,401)
   assert.deepEqual((await user('login')).body,{state:'guest'})
   assert.deepEqual((await user('signup')).body,{state:'pending'})
   await decide('approve',(await list()).find(m => m.kind === 'password'))
@@ -140,14 +141,19 @@ test('the local API rejects cross-site requests and limits repeated authenticati
 })
 
 test('the Google member client only uses its own notebook and reacts to removal', async t => {
-  const {send,reader,list,decide} = setup(t)
+  const {api,reader,list,decide} = setup(t)
+  let cookie
   globalThis.location = new URL('http://localhost:5173/')
   t.after(() => { delete globalThis.location })
   t.mock.method(globalThis,'fetch',async (url,options) => {
     assert.ok(url.startsWith('/_local/members/'))
-    assert.equal(options.credentials,'omit')
-    const {status,body} = await send(url.split('/').pop(), options.headers.Authorization?.slice(7),
-      options.body && JSON.parse(options.body),options.method,options.headers['If-None-Match'])
+    assert.equal(options.credentials,'same-origin')
+    const {status,body,cookie:next} = await sessionRequest(api,{
+      path:url.split('/').pop(), method:options.method, input:options.body && JSON.parse(options.body),
+      authorization:options.headers.Authorization, match:options.headers['If-None-Match'],
+      reference:options.headers['X-VocaNote-Session'], cookie,
+    },false)
+    if (next) cookie=next.split(';')[0]
     return status === 204 ? new Response(null,{status}) : Response.json(body,{status})
   })
   const {googleMembership} = await import('../src/cloud/members.ts')

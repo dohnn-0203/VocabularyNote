@@ -10,7 +10,7 @@ const googleKey = 'vocanote.google.redirect.v1'
 class GoogleCallbackError extends Error {}
 export type Session = {
   provider: Provider, sync: LibrarySync, expires: number, admin?: AdminAccess,
-  member?: { revoked: AbortSignal, check: () => Promise<void>, logout: () => Promise<void> },
+  member?: { revoked: AbortSignal, reference:string, forget:()=>void, check: () => Promise<void>, logout: () => Promise<void> },
 }
 
 function encode(bytes: Uint8Array) {
@@ -96,13 +96,12 @@ async function startSession(provider: 'email' | 'google', token: string, nonce: 
   const payload = token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/')
   const claims = JSON.parse(atob(payload))
   if (!nonce || nonce !== claims.nonce || !Number.isFinite(claims.exp) || claims.exp * 1000 <= Date.now()) throw new Error()
-  const account = provider === 'google' ? await googleMembership(token,intent) : undefined
-  if (account && 'sync' in account) return account
+  if (provider === 'google') return googleMembership(token,intent)
   const api = connect((await connection()).endpoint + provider, token)
   const remote = await api.fetchLibrary()
   if (!remote) throw new Error()
   const library = remote.library ?? emptyLibrary()
-  return { provider, admin:account, sync: new LibrarySync(api, library, remote.revision), expires: claims.exp * 1000 }
+  return { provider, sync: new LibrarySync(api, library, remote.revision), expires: claims.exp * 1000 }
 }
 
 export async function signOut(provider: Provider) {
