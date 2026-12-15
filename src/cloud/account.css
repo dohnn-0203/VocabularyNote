@@ -17,7 +17,6 @@
 .auth-links button + button::before { content: ''; height: 12px; width: 1px; background: #d4d5e1; margin-right: 4px }
 .auth-switch { justify-content: center; color: #656d86; margin-top: 17px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 14px }
 .login .text-link { min-height: 36px; font-size: 14px }
-.login .legacy-signin { display: flex; margin: 9px auto 0; color: #59607b }
 .login .auth-back { margin: -10px 0 12px }
 .identity-form .entry-rule { display: block; color: #69718c; line-height: 1.5; margin-top: 6px; font-size: 12px; font-weight: 480; word-break: keep-all; text-wrap: balance }
 .secret-input { position: relative; display: block }

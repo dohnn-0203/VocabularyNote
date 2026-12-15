@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Clock3, Eye, EyeOff, Mail, UserRound, UserRoundPlus } from 'lucide-react'
+import { ArrowLeft, Clock3, Eye, EyeOff, UserRound, UserRoundPlus } from 'lucide-react'
 import { Modal } from '../ui'
 import { callback, onPages } from './connection'
-import { emailLogin, googleRedirect, loginMessage, type Session } from './auth'
+import { googleRedirect, loginMessage, type Session } from './auth'
 import { MembershipError, passwordLogin, type Intent } from './members'
 
 const passwordAutocomplete = { signup: 'new-password', login: 'current-password' }
@@ -34,7 +34,7 @@ export function Login({ initial, failure, onClose, history, onSession }: Props) 
     setIntent(next); setIdForm(form); setShow(false); setError(undefined)
     setPassword(''); setConfirm('')
   }
-  async function submit(action: 'google' | 'email' | 'password') {
+  async function submit(action: 'google' | 'password') {
     if (busy) return
     if (action === 'password' && signup && password !== confirm) {
       setError('비밀번호가 일치하지 않아요.'); return
@@ -42,7 +42,6 @@ export function Login({ initial, failure, onClose, history, onSession }: Props) 
     setBusy(true); setError(undefined)
     try {
       if (action === 'google') await googleRedirect(intent)
-      else if (action === 'email') await emailLogin()
       else onSession(await passwordLogin(username, password, intent))
     } catch (err) {
       setError(err); setBusy(false)
@@ -102,9 +101,6 @@ export function Login({ initial, failure, onClose, history, onSession }: Props) 
           {signup ? <UserRoundPlus size={17}/> : <UserRound size={17}/>}
           {signup ? '아이디로 회원가입' : '아이디와 비밀번호로 로그인'}
         </button>
-        {!signup && <button className="text-link legacy-signin" disabled={busy} onClick={() => submit('email')}>
-          <Mail size={16}/>기존 이메일 계정으로 로그인
-        </button>}
       </>}
       {error != null && <p role="alert" className="error">{typeof error === 'string' ? error : loginMessage(error)}</p>}
       <div className="auth-switch">{signup ? '이미 가입하셨나요?' : '처음 오셨나요?'}
