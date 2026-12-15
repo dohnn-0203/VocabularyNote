@@ -30,6 +30,8 @@ backup/
 audit/
 src/cloud/config.json
 **/*connection*.json
+signin.json
+vocanote-pages*.zip
 **/credentials*
 **/client_secret*
 *.pem

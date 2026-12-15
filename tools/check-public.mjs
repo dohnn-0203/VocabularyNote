@@ -16,7 +16,7 @@ const patterns = [
 function check(name, bytes) {
   const text = bytes.toString('utf8')
   const index = patterns.findIndex(rule => rule.test(text))
-  if (denied.test(name) || index !== -1) {
+  if (denied.test(name) || /(?:^|\/)signin\.json$/i.test(name) || index !== -1) {
     if (process.argv.includes('--local-audit')) console.error(name, index)
     throw new Error('Possible private configuration or credential detected. Publication blocked.')
   }

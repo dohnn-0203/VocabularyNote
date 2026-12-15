@@ -48,10 +48,12 @@ test('only same-origin requests on the loopback interface receive local settings
   assert.equal(run().payload,undefined)
 })
 
-test('no cloud setup on file, network, public, preview or offline pages', async t => {
+test('no cloud setup outside the owner origin and local login pages', async t => {
   const network = t.mock.method(globalThis, 'fetch', async () => Response.json(sample))
   for (const [index,url] of ['file:///VocaNote.html','http://localhost:4173/','https://example.org/',
-    'http://localhost:5173/?offline','http://192.168.1.4:5173/','http://127.0.0.1:5173/other/'].entries()) {
+    'http://localhost:5173/?offline','http://192.168.1.4:5173/','http://127.0.0.1:5173/other/',
+    'https://preview.vocanote.pages.dev/', 'https://vocanote.pages.dev.example.org/',
+    'https://vocanote.pages.dev/other/', 'http://vocanote.pages.dev/', 'https://vocanote.pages.dev:8443/'].entries()) {
     globalThis.location = new URL(url)
     const module = await import('../src/cloud/connection.ts?offline=' + index)
     assert.equal(module.canConnect,false)
@@ -64,4 +66,22 @@ test('no cloud setup on file, network, public, preview or offline pages', async 
   const [one,two] = await Promise.all([app.connection(),app.connection()])
   assert.equal(one.endpoint,two.endpoint)
   assert.equal(network.mock.calls.length,1)
+})
+
+test('only the exact Pages site can load the published routing identifiers and only on demand', async t => {
+  globalThis.location = new URL('https://vocanote.pages.dev/#history')
+  const network = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/signin.json')
+    assert.equal(options.mode, 'same-origin')
+    assert.equal(options.credentials, 'omit')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.headers, undefined)
+    return Response.json(sample)
+  })
+  const site = await import('../src/cloud/connection.ts?pages')
+  assert.equal(site.canConnect, true)
+  assert.equal(site.callback, 'https://vocanote.pages.dev/')
+  assert.equal(network.mock.calls.length, 0)
+  assert.equal((await site.connection()).googleClient, sample.googleClient)
+  assert.equal(network.mock.calls.length, 1)
 })

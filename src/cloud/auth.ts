@@ -1,4 +1,4 @@
-import { callback, canConnect, connection, LocalSetupError } from './connection'
+import { callback, canConnect, connection, LocalSetupError, onPages } from './connection'
 import { emptyLibrary } from '../model'
 import { ApiError, connect, LibrarySync } from './sync'
 import type { Provider } from './sync'
@@ -106,7 +106,9 @@ export async function signOut(provider: Provider) {
 }
 
 export function loginMessage(error: unknown) {
-  if (error instanceof LocalSetupError) return '로컬 서버에서 로그인 설정을 읽지 못했어요. 서버 상태를 확인해 주세요.'
+  if (error instanceof LocalSetupError) return onPages
+    ? '로그인 설정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
+    : '로컬 서버에서 로그인 설정을 읽지 못했어요. 서버 상태를 확인해 주세요.'
   if (error instanceof ApiError && error.status === 403) return '등록된 소유자 계정만 로그인할 수 있어요.'
   if (error instanceof ApiError && error.status === 422) return '서버의 단어장 형식을 확인할 수 없어 동기화를 중단했어요.'
   return '로그인을 완료하지 못했어요. 연결과 계정을 확인한 뒤 다시 시도해 주세요.'
