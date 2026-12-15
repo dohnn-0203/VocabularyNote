@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDownWideNarrow, BookOpen, BookOpenText, Check, ChevronDown, EllipsisVertical, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SearchX, Star, Trash2 } from 'lucide-react'
+import { ArrowDownWideNarrow, BookOpen, BookOpenText, Camera, Check, ChevronDown, EllipsisVertical, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SearchX, Star, Trash2 } from 'lucide-react'
 import { parts, sortNames } from './model'
 import type { Word, Filter, Sort } from './model'
 import { CheckButton, Menu, Speaker } from './ui'
@@ -9,6 +9,7 @@ type WordActions = {
   onEdit: (word?: Word) => void, onCheck: (w: Word) => void, onStar: (w: Word) => void, onDelete: (w: Word) => void,
 }
 type Props = WordActions & {
+  onPhoto: () => void,
   words: Word[], total: number, learned: number, filter: Filter, onFilter: (value: Filter) => void,
   sort: Sort, onSort: (sort: Sort) => void, grid: boolean, onGrid: (grid: boolean) => void,
   hide: boolean, onHide: () => void, group: string, searching: boolean,
@@ -74,8 +75,12 @@ export function WordList(props: Props) {
     <div className="list-heading">
       <h2>단어 목록 <span>{total}</span></h2>
       <div>
-        <button className={'btn hide-btn' + (hide ? ' tinted' : '')} aria-pressed={hide} onClick={props.onHide}>
-          {hide ? <Eye size={18} /> : <EyeOff size={18} />}{hide ? '뜻 보이기' : '뜻 가리기'}
+        <button className={'btn hide-btn' + (hide ? ' tinted' : '')} aria-pressed={hide} onClick={props.onHide}
+          aria-label={hide ? '뜻 보이기' : '뜻 가리기'} title={hide ? '뜻 보이기' : '뜻 가리기'}>
+          {hide ? <Eye size={18} /> : <EyeOff size={18} />}<span>{hide ? '뜻 보이기' : '뜻 가리기'}</span>
+        </button>
+        <button className="btn photo-btn" aria-label="사진으로 추가" title="사진으로 추가" onClick={props.onPhoto}>
+          <Camera size={19} /><span>사진으로 추가</span>
         </button>
         <button className="btn primary add-btn" onClick={() => props.onEdit()}><Plus size={20} strokeWidth={2.35} />단어 추가</button>
       </div>

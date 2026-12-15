@@ -13,6 +13,7 @@ import { Confirm, Feedback, Modal } from './ui'
 import { Header, Hero, Sidebar, type Page } from './Navigation'
 import { Dictionary } from './dictionary/Dictionary'
 import { WordList } from './WordList'
+import { PhotoImport } from './photo/PhotoImport'
 import { EditBook, EditWord, GoalDialog, Settings, type WordPreset } from './Editors'
 import { QuizOptions, Study } from './Study'
 import type { Session } from './Study'
@@ -20,7 +21,7 @@ import { History } from './History'
 import { version } from '../package.json'
 
 type Dialog =
-  | { type: 'drawer' | 'settings' | 'goal' | 'admin' }
+  | { type: 'drawer' | 'settings' | 'goal' | 'admin' | 'photo' }
   | { type: 'quiz', current?: Word[] }
   | { type: 'editWord', word?: Word, preset?: WordPreset }
   | { type: 'editBook', book?: Book }
@@ -234,6 +235,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
             onCards={() => setDialog({ type: 'study', session: { mode: 'cards', words: visible } })}
             onQuiz={() => setDialog({ type: 'quiz', current: visible })} />
           <WordList words={visible} total={selected.length} learned={learned} filter={filter} onFilter={setFilter}
+            onPhoto={() => setDialog({ type: 'photo' })}
             onLookup={term => { setLookup(term || query); showPage('dictionary') }}
             sort={sort} onSort={changeSort} grid={grid} onGrid={setGrid} hide={hide} onHide={() => setHide(!hide)}
             group={group} searching={!!query} onEdit={word => setDialog({ type: 'editWord', word })}
@@ -250,6 +252,12 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
     {dialog?.type === 'settings' && <Settings cloud={!!session} lib={lib} onSave={replaceLibrary} onClose={close} />}
     {dialog?.type === 'goal' && <GoalDialog goal={lib.goal} onSave={goal => { setLib({ ...lib, goal }); close() }} onClose={close} />}
     {dialog?.type === 'editBook' && <EditBook book={dialog.book} books={lib.books} onSave={saveBook} onClose={close} />}
+    {dialog?.type === 'photo' && !guest && <PhotoImport lib={lib} active={group} onClose={close} onSave={words => {
+      setLib({ ...lib, words: [...words, ...lib.words] })
+      choose(words[0].bookId)
+      setSort('최신순')
+      notify('단어 ' + words.length + '개를 추가했어요.')
+    }} />}
     {dialog?.type === 'editWord' && <EditWord word={dialog.word} preset={dialog.preset} active={group} lib={lib} onSave={saveWord} onClose={close} prefill={query} />}
     {dialog?.type === 'deleteBook' && <Confirm title="단어장을 삭제할까요?" accept="삭제" onClose={close}
       message={`‘${dialog.book.name}’ 단어장(단어 ${lib.words.filter(w => w.bookId === dialog.book.id).length}개)을 삭제하면 되돌릴 수 없어요.` +

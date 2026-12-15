@@ -1,0 +1,34 @@
+.photo-guide { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 26px 12px; margin-bottom: 16px; border: 1px dashed #cbc5f7; border-radius: 16px; background: #f8f7ff }
+.photo-guide svg, .photo-target button { color: var(--accent) }
+.photo-guide img { width: 110px; height: 112px; object-fit: contain }
+.photo-guide progress { accent-color: var(--purple); height: 7px }
+.photo-privacy { margin: 12px 0; text-align: center }
+.photo-import.reviewing { width: min(580px, 100% - 24px) }
+.photo-import form { grid-template-columns: minmax(0, 1fr) }
+.photo-target { display: grid; align-items: center; grid-template-columns: 72px minmax(0,1fr); gap: 14px }
+.photo-target button { font-size: 13px; font-weight: 600 }
+.photo-target img { display: block; margin: 0 auto 4px; width: 64px; height: 52px; border-radius: 8px; object-fit: cover }
+.photo-preview { width: 100%; border-radius: 10px }
+.photo-rows { display: grid; gap: 9px; list-style: none }
+.photo-rows li { min-width: 0; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; border: 1px solid var(--line); border-radius: 13px; padding-right: 12px }
+.photo-rows li.ready { border-color: #dcd7fd; background: #faf9ff }
+.photo-rows li:has(details[open]) { border-color: #aaa0f7 }
+.photo-rows input[type=checkbox] { margin: 16px auto; width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent) }
+.photo-rows summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 5px; cursor: pointer; padding: 11px 0; font-size: 14px; overflow-wrap: anywhere }
+.photo-rows summary::-webkit-details-marker { display: none }
+.photo-rows summary strong { font-size: 17px; margin-right: 6px }
+.photo-rows summary small { color: #656c83; font-size: 13px }
+.photo-rows summary span span { display: block; color: var(--body); margin-top: 2px }
+.photo-rows summary em { font-size: 13px; color: #a44924; font-style: normal; font-weight: 600 }
+.photo-rows summary svg { flex: none; color: var(--muted) }
+.photo-rows details[open] svg { transform: rotate(180deg) }
+.photo-fields { display: grid; gap: 12px; margin: 0 2px 14px -26px }
+.photo-import form .actions { position: sticky; bottom: -1px; margin: -6px 0 0; padding: 10px 0; background: white; box-shadow: 0 -6px 8px #ffffffdb }
+@media (pointer: fine) and (min-width: 760px) {
+  .photo-import .use-camera { display: none }
+}
+@media (max-width: 550px) {
+  .list-heading .hide-btn span, .list-heading .photo-btn span { display: none }
+  .list-heading .hide-btn, .list-heading .photo-btn { padding: 0; width: 40px }
+  .list-heading .photo-btn svg { width: 19px }
+}

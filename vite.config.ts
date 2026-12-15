@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { localLogin } from './tools/local-login.mjs'
 import { localMembers } from './server/local.mjs'
+import { ocrAssets } from './tools/ocr-assets.mjs'
 
 export default defineConfig({
   base: './',
@@ -9,7 +10,7 @@ export default defineConfig({
     host: '127.0.0.1', port: 5173, strictPort: true, cors: false,
     headers: { 'Cross-Origin-Opener-Policy': 'same-origin' },
   },
-  plugins: [react(), {
+  plugins: [react(), ocrAssets(), {
     name: 'vocanote-local-login',
     apply: 'serve',
     configureServer(server) {
