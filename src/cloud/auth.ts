@@ -1,6 +1,5 @@
 import { callback, canConnect, connection, LocalSetupError } from './connection'
-import { removeSamples } from '../model'
-import { sampleLibrary } from '../sample'
+import { emptyLibrary } from '../model'
 import { ApiError, connect, LibrarySync } from './sync'
 import type { Provider } from './sync'
 
@@ -55,7 +54,7 @@ async function startSession(provider: Provider, token: string, nonce: string): P
   const api = connect((await connection()).endpoint + provider, token)
   const remote = await api.fetchLibrary()
   if (!remote) throw new Error()
-  const library = remote.library ?? removeSamples(sampleLibrary())
+  const library = remote.library ?? emptyLibrary()
   return { provider, sync: new LibrarySync(api, library, remote.revision), expires: claims.exp * 1000 }
 }
 

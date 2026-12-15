@@ -5,8 +5,7 @@ import type { Session as CloudSession } from './cloud/auth'
 import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
 import type { Book, Filter, Library, Sort, Word } from './model'
-import { filterWords, groups, key, localDate, parseLibrary, questionsFor, record, removeBook, selectWords, shuffle } from './model'
-import { sampleLibrary } from './sample'
+import { emptyLibrary, filterWords, groups, key, localDate, parseLibrary, questionsFor, record, removeBook, selectWords, shuffle } from './model'
 import { Confirm, Feedback, Modal } from './ui'
 import { Header, Hero, Sidebar } from './Navigation'
 import { WordList } from './WordList'
@@ -19,23 +18,23 @@ type Dialog =
   | { type: 'drawer' | 'settings' | 'goal' | 'quiz' }
   | { type: 'editWord', word?: Word }
   | { type: 'editBook', book?: Book }
-  | { type: 'deleteBook', book: Book, fromDrawer: boolean }
+  | { type: 'deleteBook', book: Book }
   | { type: 'deleteWord', word: Word }
   | { type: 'study', session: Session }
 
 function initial(session?: CloudSession) {
   if (canConnect) {
-    const lib = session?.sync.snapshot().library ?? sampleLibrary()
+    const lib = session?.sync.snapshot().library ?? emptyLibrary()
     return { lib, active: lib.books[0].id, grid: false, error: false }
   }
   try {
     const json = localStorage.getItem(key)
-    const lib = json ? parseLibrary(json) : sampleLibrary()
+    const lib = json ? parseLibrary(json) : emptyLibrary()
     const last = localStorage.getItem(key + '.active') ?? ''
     const active = lib.books.some(b => b.id === last) || Object.hasOwn(groups, last) ? last : lib.books[0].id
     return { lib, active, grid: localStorage.getItem(key + '.grid') === 'true', error: false }
   } catch {
-    const lib = sampleLibrary()
+    const lib = emptyLibrary()
     return { lib, active: lib.books[0].id, grid: false, error: true }
   }
 }
@@ -154,10 +153,6 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     else close()
     notify(existing ? '단어를 수정했어요.' : '단어를 추가했어요.')
   }
-  const drawerOpen = dialog?.type === 'drawer' || (dialog?.type === 'deleteBook' && dialog.fromDrawer)
-  function requestDelete(book: Book) {
-    setDialog({ type: 'deleteBook', book, fromDrawer: dialog?.type === 'drawer' })
-  }
   function deleteBook(b: Book) {
     const next = removeBook(lib, b.id)
     if (next === lib) { close(); return }
@@ -181,7 +176,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     close(); notify('저장했어요.')
   }
   const sidebar = <Sidebar lib={lib} group={query || history ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
-    createBook={() => setDialog({ type: 'editBook' })} requestDelete={requestDelete} editGoal={openGoal} />
+    createBook={() => setDialog({ type: 'editBook' })} editGoal={openGoal} />
   return <Feedback.Provider value={{ speed: lib.speed, notify }}>
     <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={canConnect && !session} name={lib.name} history={history} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
       onMenu={() => setDialog({ type: 'drawer' })} settings={settings} search={search} onSearch={handleSearch}
@@ -196,7 +191,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
         <AccountBar session={session} onLogin={onLogin} />
         {history ? <History lib={lib} editGoal={openGoal} /> : <>
           <Hero book={book} title={title} total={selected.length} learned={learned} words={visible}
-            edit={() => setDialog({ type: 'editBook', book })} remove={() => book && requestDelete(book)}
+            edit={() => setDialog({ type: 'editBook', book })} remove={() => book && setDialog({ type: 'deleteBook', book })}
             onCards={() => setDialog({ type: 'study', session: { mode: 'cards', items: visible.map(word => ({ word, choices: [] })) } })}
             onQuiz={() => quiz(visible)} />
           <WordList words={visible} total={selected.length} learned={learned} filter={filter} onFilter={setFilter}
@@ -209,13 +204,12 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
       </main>
     </div>
     <BackToTop />
-    {drawerOpen && <Modal title="단어장 목록" onClose={close} className="drawer">{sidebar}</Modal>}
+    {dialog?.type === 'drawer' && <Modal title="단어장 목록" onClose={close} className="drawer">{sidebar}</Modal>}
     {dialog?.type === 'settings' && <Settings cloud={!!session} lib={lib} onSave={replaceLibrary} onClose={close} />}
     {dialog?.type === 'goal' && <GoalDialog goal={lib.goal} onSave={goal => { setLib({ ...lib, goal }); close() }} onClose={close} />}
     {dialog?.type === 'editBook' && <EditBook book={dialog.book} books={lib.books} onSave={saveBook} onClose={close} />}
     {dialog?.type === 'editWord' && <EditWord word={dialog.word} active={group} lib={lib} onSave={saveWord} onClose={close} prefill={query} />}
-    {dialog?.type === 'deleteBook' && <Confirm title="단어장을 삭제할까요?" accept="삭제"
-      onClose={() => dialog.fromDrawer ? setDialog({ type: 'drawer' }) : close()}
+    {dialog?.type === 'deleteBook' && <Confirm title="단어장을 삭제할까요?" accept="삭제" onClose={close}
       message={`‘${dialog.book.name}’ 단어장(단어 ${lib.words.filter(w => w.bookId === dialog.book.id).length}개)을 삭제하면 되돌릴 수 없어요.` +
         (lib.books.length === 1 ? ' 마지막 단어장이므로 빈 ‘내 단어장’이 새로 생겨요.' : '')}
       onAccept={() => deleteBook(dialog.book)} />}

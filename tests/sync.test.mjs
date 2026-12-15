@@ -2,9 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LibrarySync, ApiError, connect } from '../src/cloud/sync.ts'
 import { sampleLibrary } from '../src/sample.ts'
-import { removeBook, removeSamples } from '../src/model.ts'
+import { emptyLibrary, removeBook } from '../src/model.ts'
 
-const emptyBook = () => removeSamples(sampleLibrary())
 const revision = 'a'.repeat(64)
 const updated = 'b'.repeat(64)
 
@@ -13,7 +12,7 @@ test('a first login does not upload the visitor library', async () => {
   const sync = new LibrarySync({
     fetchLibrary: async () => ({ revision: null, library: null }),
     save: async () => { writes++; return revision },
-  }, emptyBook(), null)
+  }, emptyLibrary(), null)
   await sync.run()
   assert.equal(writes, 0)
   assert.equal(sync.snapshot().library.words.length, 0)
@@ -48,7 +47,7 @@ test('an edit during an in-flight save is retained and uses the next revision', 
       results.push([base, lib.goal])
       return results.length === 1 ? revision : updated
     },
-  }, emptyBook(), null)
+  }, emptyLibrary(), null)
   sync.change(prev => ({ ...prev, goal: 30 }))
   const first = sync.run()
   sync.change(prev => ({ ...prev, goal: 40 }))
@@ -60,9 +59,9 @@ test('an edit during an in-flight save is retained and uses the next revision', 
 })
 
 test('a poll cannot overwrite an edit and the user may choose the server version', async () => {
-  const server = { ...emptyBook(), name: '다른 기기' }
+  const server = { ...emptyLibrary(), name: '다른 기기' }
   const api = { fetchLibrary: async () => ({ revision: updated, library: server }) }
-  const sync = new LibrarySync(api, emptyBook(), revision)
+  const sync = new LibrarySync(api, emptyLibrary(), revision)
   const pending = sync.run()
   sync.change(prev => ({ ...prev, name: '현재 기기' }))
   await pending
@@ -78,13 +77,13 @@ test('a poll cannot overwrite an edit and the user may choose the server version
 test('a stale save requires an explicit decision before overwriting', async () => {
   let writes = 0
   const sync = new LibrarySync({
-    fetchLibrary: async () => ({ revision: updated, library: emptyBook() }),
+    fetchLibrary: async () => ({ revision: updated, library: emptyLibrary() }),
     save: async base => {
       writes++
       if (base !== updated) throw new ApiError(409)
       return 'c'.repeat(64)
     },
-  }, emptyBook(), revision)
+  }, emptyLibrary(), revision)
   sync.change(prev => ({ ...prev, name: 'PC' }))
   await sync.run()
   assert.equal(sync.snapshot().phase, 'conflict')
@@ -98,7 +97,7 @@ test('a stale save requires an explicit decision before overwriting', async () =
 
 test('the browser keeps unsaved edits when authorization expires or a save fails', async () => {
   for (const [code, phase] of [[401,'expired'], [403,'expired'], [413,'full'], [503,'offline'], [422,'invalid']]) {
-    const sync = new LibrarySync({ save: async () => { throw new ApiError(code) } }, emptyBook(), revision)
+    const sync = new LibrarySync({ save: async () => { throw new ApiError(code) } }, emptyLibrary(), revision)
     sync.change(prev => ({ ...prev, name: 'local' }))
     await sync.run()
     assert.equal(sync.snapshot().phase, phase)
@@ -115,7 +114,7 @@ test('API sends a bearer token only in headers, validates responses and supports
     return Response.json({ revision, library: {} })
   })
   assert.equal(await api.fetchLibrary(revision), undefined)
-  assert.equal(await api.save(null, emptyBook()), revision)
+  assert.equal(await api.save(null, emptyLibrary()), revision)
   await assert.rejects(api.fetchLibrary(), e => e.status === 422)
   const [url, options] = send.mock.calls[1].arguments
   assert.equal(options.headers.Authorization, 'Bearer test-token')

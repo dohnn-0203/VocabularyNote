@@ -41,18 +41,18 @@ export function Header({ account, demo, history, showPage, onQuiz, onMenu, setti
       </div>
       <button className="icon mobile-search" onClick={() => setSearching(true)} aria-label="단어 검색 열기"><Search size={22} /></button>
       <Menu label="프로필 메뉴" buttonClass="profile" className="profile-menu" trigger={<><span className="avatar"><img src="./duck.webp" alt="" /></span><ChevronDown size={16} /></>}>
-        <div className="profile-name">{demo ? '체험 모드' : name + '님'}</div>
+        <div className="profile-name">{demo ? '로그인 전' : name + '님'}</div>
         {!demo && <button onClick={settings}><Settings2 size={17} />설정 및 백업</button>}
-        {demo && <button onClick={() => showPage(true)}><ChartNoAxesColumn size={17} />체험 학습 기록</button>}
+        {demo && <button onClick={() => showPage(true)}><ChartNoAxesColumn size={17} />학습 기록</button>}
         {account}
       </Menu>
     </div>
   </header>
 }
 
-export function Sidebar({ lib, group, choose, createBook, requestDelete, editGoal, count }: {
+export function Sidebar({ lib, group, choose, createBook, editGoal, count }: {
   lib: Library, group: string, choose: (id: string) => void, createBook: () => void,
-  requestDelete: (book: Book) => void, editGoal: () => void, count: number,
+  editGoal: () => void, count: number,
 }) {
   const icons = [<Layers />, <Star />, <FileX2 />]
   function item(id: string, label: string, icon: React.ReactNode) {
@@ -64,15 +64,7 @@ export function Sidebar({ lib, group, choose, createBook, requestDelete, editGoa
     <section className="panel library">
       <div className="collections">{Object.entries(groups).map(([id, name], i) => item(id, name, icons[i]))}</div>
       <div className="books-header"><h2>내 단어장</h2><button className="icon" title="새 단어장" aria-label="새 단어장" onClick={createBook}><Plus size={20} /></button></div>
-      <div className="notebooks">{lib.books.map(b =>
-        <div key={b.id} className="notebook-row">
-          {item(b.id, b.name, <BookIcon color={b.color} />)}
-          <button type="button" className="icon delete-book" title="단어장 삭제"
-            aria-label={`‘${b.name}’ 삭제`} aria-haspopup="dialog" onClick={() => requestDelete(b)}>
-            <Trash2 size={16} aria-hidden />
-          </button>
-        </div>
-      )}</div>
+      <div className="notebooks">{lib.books.map(b => item(b.id, b.name, <BookIcon color={b.color} />))}</div>
     </section>
     <section className="panel goal">
       <div className="goal-top"><h2>오늘의 목표</h2><button className="icon" aria-label="하루 목표 설정" title="하루 목표 설정" onClick={editGoal}><Pencil size={16} /></button></div>

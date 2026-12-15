@@ -3,7 +3,6 @@
   .container { width: calc(100% - 52px) }
   .library { padding-inline: 10px }
   .nav-item { gap: 10px; padding-inline: 11px }
-  .notebook-row .nav-item { gap: 7px; padding-right: 2px }
   .hero { padding-inline: 30px }
   .mascot { max-width: 46%; right: 3.2% }
   .flight { right: 40%; width: 16% }
@@ -26,7 +25,6 @@
   .mascot { bottom: -13px }
   .flight { top: 14%; right: 41%; width: 13% }
   .nav-item { padding: 0 9px; gap: 8px; font-size: 14px }
-  .notebook-row .nav-item { gap: 5px; padding: 0 0 0 8px }
   .goal-info { gap: 10px }
   .word-row { column-gap: 9px; padding-inline: 10px 7px; grid-template-columns: 34px minmax(0, 30%) minmax(0, 1fr) auto }
   .term-line { gap: 6px }
@@ -58,9 +56,6 @@
   .drawer .books-header h2 { font-size: 15px }
   .drawer .goal h2 { font-size: 17px }
   .drawer .nav-item { padding: 0 15px; font-size: 16px; gap: 13px }
-  .drawer .notebook-row .nav-item { gap: 10px; padding-right: 4px }
-  .drawer .delete-book { width: 44px; height: 44px }
-  .drawer .delete-book svg { width: 18px; height: 18px }
   .hero { padding: 26px 29px }
   .mascot { bottom: -20px }
   .term { font-size: 20px }

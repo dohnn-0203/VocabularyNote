@@ -1,7 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleLibrary } from '../src/sample.ts'
-import { filterWords, localDate, parseLibrary, questionsFor, record, removeBook, removeSamples, selectWords } from '../src/model.ts'
+import { emptyLibrary, filterWords, localDate, parseLibrary, questionsFor, record, removeBook, removeSamples, selectWords } from '../src/model.ts'
+
+test('new libraries start with one independent empty notebook and no learning history', () => {
+  const initial = emptyLibrary()
+  assert.equal(initial.books.length, 1)
+  assert.equal(initial.books[0].name, '내 단어장')
+  assert.deepEqual(initial.words, [])
+  assert.deepEqual(initial.days, {})
+  assert.deepEqual(parseLibrary(JSON.stringify(initial)), initial)
+  const next = emptyLibrary()
+  assert.notEqual(next.books[0].id, initial.books[0].id)
+  assert.notEqual(next.words, initial.words)
+  assert.notEqual(next.days, initial.days)
+})
 
 test('sample data is complete and survives a JSON round trip', () => {
   const lib = sampleLibrary()

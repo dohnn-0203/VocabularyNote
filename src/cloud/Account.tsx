@@ -37,7 +37,7 @@ function Login({ start, error, onClose }: {
       <Mail size={18} />이메일과 비밀번호로 로그인
     </button>
     {message && <p role="alert" className="error">{message}</p>}
-    <p className="hint">등록된 소유자만 로그인할 수 있어요. 체험 중에 변경한 내용은 개인 단어장으로 옮겨지지 않아요.</p>
+    <p className="hint">등록된 소유자만 로그인할 수 있어요. 로그인 전에 추가한 단어는 개인 단어장으로 옮겨지지 않아요.</p>
   </Modal>
 }
 
@@ -57,7 +57,7 @@ export function Notebook({ Workspace }: { Workspace: React.ComponentType<{ sessi
     return () => { active = false }
   }, [pending])
   if (pending) return <main className="connection"><img src="./duck.webp" alt="" width={150} />
-    <h1>단어장을 불러오고 있어요</h1><button className="text-link" onClick={() => { setPending(undefined); setLogin(false) }}>체험으로 돌아가기</button></main>
+    <h1>단어장을 불러오고 있어요</h1><button className="text-link" onClick={() => { setPending(undefined); setLogin(false) }}>돌아가기</button></main>
   return <>
     <Workspace key={session ? 'owner' : 'visitor'} session={session} onLogin={() => { setError(''); setLogin(true) }} />
     {login && canConnect && <Login start={setPending} error={error} onClose={() => setLogin(false)} />}
@@ -134,7 +134,7 @@ function CloudBar({ session, phase, dirty }: { session: Session, phase: Phase, d
 export function AccountBar({ session, onLogin }: { session?: Session, onLogin: () => void }) {
   if (!canConnect) return null
   if (session) return <CloudBar session={session} {...session.sync.snapshot()} />
-  return <div className="cloud-bar demo"><span>예시 단어장 체험 중 · 새로고침하면 초기화돼요</span>
+  return <div className="cloud-bar demo"><span>로그인 전에는 변경 사항이 저장되지 않아요.</span>
     <button onClick={onLogin}><LogIn size={16} />로그인</button>
   </div>
 }

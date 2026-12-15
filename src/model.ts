@@ -22,6 +22,10 @@ function ensureBook(books: Book[]): Book[] {
   return books.length ? books : [{ id: newId(), name: '내 단어장', color: 0 }]
 }
 
+export function emptyLibrary(): Library {
+  return { version: 1, books: ensureBook([]), words: [], days: {}, goal: 20, name: '학습자', speed: 1 }
+}
+
 export function removeBook(lib: Library, id: string): Library {
   const books = lib.books.filter(book => book.id !== id)
   if (books.length === lib.books.length) return lib
