@@ -19,7 +19,7 @@
 .login .text-link { min-height: 36px; font-size: 14px }
 .login .legacy-signin { display: flex; margin: 9px auto 0; color: #59607b }
 .login .auth-back { margin: -10px 0 12px }
-.identity-form .entry-rule { display: block; color: #69718c; line-height: 1.5; margin-top: 6px; font-size: 12px; font-weight: 480 }
+.identity-form .entry-rule { display: block; color: #69718c; line-height: 1.5; margin-top: 6px; font-size: 12px; font-weight: 480; word-break: keep-all; text-wrap: balance }
 .secret-input { position: relative; display: block }
 .modal form .secret-input input:is([type=text], [type=password]) { padding-right: 46px }
 .secret-input button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%) }
@@ -38,7 +38,7 @@
 .member-rows li { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap }
 .member-avatar { width: 36px; height: 36px; flex-shrink: 0 }
 .member-identity { min-width: 0; flex: 1 1 190px; overflow-wrap: anywhere; font-size: 15px }
-.member-identity small { display: block; color: #676f86; margin-top: 4px; font-size: 13px }
+.member-identity small { display: flex; flex-wrap: wrap; gap: 3px 12px; color: #676f86; margin-top: 4px; font-size: 13px }
 .member-actions { margin-left: auto }
 .member-actions .btn { padding-inline: 14px; font-size: 14px; min-height: 38px }
 .member-actions .remove-member { color: #c73950; border-color: #f8d1d9 }

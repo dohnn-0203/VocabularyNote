@@ -136,10 +136,10 @@ export function Dictionary({ term: value, onTerm, temporary, ...props }: Props) 
     </section>}
     <footer className="dict-footer">
       <a href="https://github.com/jhseo1211/open-english-korean-dict" target="_blank" rel="noreferrer">Open English-Korean Dictionary</a>
-      {' · '}<a href="https://freedictionaryapi.com/" target="_blank" rel="noreferrer">FreeDictionaryAPI.com</a>
-      {' · '}<a href={'https://en.wiktionary.org/wiki/' + (isEnglish(selected) ? encodeURIComponent(selected.replaceAll(' ', '_')) : '')} target="_blank" rel="noreferrer">Wiktionary</a>
-      {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
-      {location.protocol !== 'file:' && <> · <a href="./dictionary-notices.txt" target="_blank" rel="noreferrer">자료 출처와 변경 내역</a></>}
+      <a href="https://freedictionaryapi.com/" target="_blank" rel="noreferrer">FreeDictionaryAPI.com</a>
+      <a href={'https://en.wiktionary.org/wiki/' + (isEnglish(selected) ? encodeURIComponent(selected.replaceAll(' ', '_')) : '')} target="_blank" rel="noreferrer">Wiktionary</a>
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
+      {location.protocol !== 'file:' && <a href="./dictionary-notices.txt" target="_blank" rel="noreferrer">자료 출처와 변경 내역</a>}
     </footer>
   </div>
 }

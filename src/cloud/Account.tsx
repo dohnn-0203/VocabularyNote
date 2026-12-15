@@ -143,7 +143,7 @@ function CloudBar({ session, phase, dirty }: { session: Session, phase: Phase, d
     try { await sync.run(resolution) } finally { setBusy(false) }
   }
   return <div className={'cloud-bar ' + (ok ? '' : 'warning')}>
-    <span role="status"><Badge size={17} />{ok ? '내 단어장 · ' : ''}{labels[phase]}</span>
+    <span role="status"><Badge size={17} />{labels[phase]}</span>
     {dirty && !ok && <button onClick={() => downloadLibrary(sync.snapshot().library)}><Download size={15} />이 기기 백업</button>}
     {phase === 'conflict' ? <>
       <button onClick={() => setChoice('use-cloud')} disabled={busy}>서버 내용 불러오기</button>

@@ -58,12 +58,12 @@
 .dict-example p { margin-top: 2px; color: #70788d }
 .dict-add { min-height: 35px; padding-inline: 12px; font-size: 14px; gap: 4px; color: var(--accent); border-color: #ddd7ff; font-weight: 625; border-radius: 10px }
 .dict-add.saved { border-color: transparent; background: var(--tint) }
-.dict-translate { margin: 8px 0 0 26px; color: var(--muted); font-size: 13px }
+.dict-translate { display: flex; align-items: center; gap: 10px; margin: 8px 0 0 26px; color: var(--muted); font-size: 13px }
 .dict-translate button { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 575; min-height: 27px }
 .dict-more { width: 100%; display: flex; justify-content: center; align-items: center; gap: 5px; font-weight: 595; border-top: 1px solid var(--line); color: var(--accent); margin-top: 18px; padding: 16px 0 0; font-size: 14px }
 .dict-fineprint, .dict-footer { font-size: 12px; color: #737b91; line-height: 1.7; word-break: keep-all }
 .dict-fineprint { margin-top: 10px }
-.dict-footer { text-align: center; padding: 0 5px }
+.dict-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 15px; text-align: center; padding: 0 5px }
 .dict-footer a, .pair-bottom a { color: inherit; text-underline-offset: 3px; text-decoration-color: #c5c9d6 }
 .dict-related { display: flex; align-items: baseline; gap: 15px; padding-top: 19px; border-top: 1px solid var(--line); margin-top: 20px }
 .dict-related + .dict-related { margin-top: 10px; border: 0; padding-top: 0 }
@@ -79,7 +79,7 @@
 .dict-pair { padding-block: 15px }
 .dict-pair .dict-example { margin: 0 }
 .pair-bottom { display: flex; align-items: center; justify-content: space-between; gap: 7px 20px; margin-top: 5px; flex-wrap: wrap }
-.pair-bottom small { font-size: 11px; color: var(--muted) }
+.pair-bottom small { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere }
 .pair-bottom button { font-size: 13px; font-weight: 610; color: var(--accent); min-height: 31px; margin-left: auto }
 .dict-status, .dict-empty { text-align: center; font-size: 14px; color: #646b82; word-break: keep-all }
 .dict-empty { display: grid; justify-items: center; padding: 44px 16px; gap: 10px }

@@ -66,8 +66,8 @@ export function Login({ initial, failure, onClose, history, onSession }: Props) 
           <label>아이디
             <input required autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} aria-label="아이디"
               minLength={3} maxLength={24} pattern="[A-Za-z0-9가-힣][A-Za-z0-9가-힣._\-]{2,23}"
-              value={username} placeholder="아이디를 입력하세요" onChange={e => setUsername(e.target.value)} />
-            {signup && <span className="entry-rule">한글, 영문, 숫자로 시작하는 3~24자 · 점, 밑줄, 하이픈 사용 가능</span>}
+              value={username} placeholder={signup ? '3~24자로 입력하세요' : '아이디를 입력하세요'} onChange={e => setUsername(e.target.value)} />
+            {signup && <span className="entry-rule">한글, 영문, 숫자를 사용하세요. 두 번째 글자부터는 점, 밑줄, 하이픈도 쓸 수 있어요.</span>}
           </label>
           <label>비밀번호
             <span className="secret-input">

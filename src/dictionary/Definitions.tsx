@@ -56,7 +56,7 @@ function Definition({ sense, number, english, term, phonetic, saved, onAdd }: Ac
       {draft.translation && <p>{draft.translation}</p>}
     </div>}
     {translator && (english || (sense.example && !sense.translation)) && <div className="dict-translate">
-      {converted ? <span>기기 번역 · <button onClick={() => setConverted(undefined)}>원문만 보기</button></span>
+      {converted ? <><span>기기 번역</span><button onClick={() => setConverted(undefined)}>원문만 보기</button></>
         : status === 'error' ? <span>이 기기에서 한국어 번역을 사용할 수 없어요.</span>
         : <button disabled={status === 'busy'} onClick={translate}>
           <Languages size={15} />{status === 'busy' ? '번역 준비 중…' : '기기에서 번역'}
@@ -87,9 +87,13 @@ export function Examples({ pairs, term, onPick }: { pairs: Pair[], term: string,
         <div><Example word={{term, example: pair.example}} /><Speaker text={pair.example} label="관련 예문 듣기" /></div>
         <p>{pair.translation}</p>
       </div>
-      <div className="pair-bottom"><small>Tatoeba · <a href={'https://tatoeba.org/en/sentences/show/' + pair.enId} target="_blank" rel="noreferrer">{pair.enAuthor}</a>
-        {' / '}<a href={'https://tatoeba.org/en/sentences/show/' + pair.koId} target="_blank" rel="noreferrer">{pair.koAuthor}</a>
-        {' · '}<a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noreferrer">CC BY 2.0 FR</a></small>
+      <div className="pair-bottom">
+        <small>
+          <span>Tatoeba</span>
+          <a href={'https://tatoeba.org/en/sentences/show/' + pair.enId} target="_blank" rel="noreferrer">{pair.enAuthor}</a>
+          <a href={'https://tatoeba.org/en/sentences/show/' + pair.koId} target="_blank" rel="noreferrer">{pair.koAuthor}</a>
+          <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noreferrer">CC BY 2.0 FR</a>
+        </small>
         <button onClick={() => onPick(pair)}>이 예문으로 담기</button>
       </div>
     </div>)}

@@ -62,7 +62,10 @@ export function AdminPanel({access, onClose}: {access:AdminAccess, onClose:()=>v
             <div className="member-identity">
               <span className="member-avatar"><UserRound size={18}/></span>
               <div><strong>{member.label}</strong>
-                <small>{member.kind === 'google' ? 'Google' : '아이디'} · {pending ? '요청일' : '승인일'} {dates.format(member.changed)}</small>
+                <small>
+                  <span>{member.kind === 'google' ? 'Google' : '아이디'}</span>
+                  <span>{pending ? '요청일' : '승인일'} {dates.format(member.changed)}</span>
+                </small>
               </div>
             </div>
             <div className="member-actions">
