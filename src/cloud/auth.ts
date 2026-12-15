@@ -15,7 +15,9 @@ export async function emailLogin() {
   const { authServer, emailClient } = await connection()
   const verifier = random(), state = random(), nonce = random()
   const challenge = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
-  sessionStorage.setItem(authorizationKey, JSON.stringify({ verifier, state, nonce, started: Date.now() }))
+  sessionStorage.setItem(authorizationKey, JSON.stringify({
+    verifier, state, nonce, started: Date.now(), returnToHistory: location.hash === '#history',
+  }))
   const query = new URLSearchParams({ response_type: 'code', scope: 'openid email', client_id: emailClient,
     redirect_uri: callback, code_challenge_method: 'S256', code_challenge: encode(new Uint8Array(challenge)), state, nonce })
   location.assign(authServer + '/oauth2/authorize?' + query)
@@ -43,7 +45,9 @@ async function finishLogin(query: URLSearchParams) {
       code, code_verifier: record.verifier }),
   })
   if (!response.ok) throw new Error()
-  return startSession('email', (await response.json()).id_token, record.nonce)
+  const session = await startSession('email', (await response.json()).id_token, record.nonce)
+  if (record.returnToHistory === true) history.replaceState(null, '', callback + '#history')
+  return session
 }
 
 async function startSession(provider: Provider, token: string, nonce: string): Promise<Session> {
@@ -96,6 +100,7 @@ export async function signOut(provider: Provider) {
     location.replace(authServer + '/logout?' + new URLSearchParams({ client_id: emailClient, logout_uri: callback }))
   } else {
     window.google?.accounts.id.disableAutoSelect()
+    history.replaceState(null, '', callback)
     location.reload()
   }
 }

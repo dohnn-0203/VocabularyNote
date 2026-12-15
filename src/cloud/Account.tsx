@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CloudCheck, CloudOff, CloudUpload, Download, LogIn, LogOut, Mail, RefreshCw } from 'lucide-react'
 import { Confirm, Modal } from '../ui'
 import { downloadLibrary } from '../Editors'
@@ -9,14 +9,19 @@ import type { Phase } from './sync'
 
 
 const loginAttempt = consumeCallback()
+function subscribePage(notify: () => void) {
+  window.addEventListener('hashchange', notify)
+  return () => window.removeEventListener('hashchange', notify)
+}
+const pageHash = () => location.hash
 const labels: Record<Phase, string> = {
   saved: '동기화 완료', pending: '저장 대기 중', saving: '저장 중', offline: '연결을 확인해 주세요',
   conflict: '다른 기기에서도 수정했어요', expired: '로그인이 만료됐어요',
   full: '동기화 용량을 초과했어요', invalid: '단어장을 확인할 수 없어요',
 }
 
-function Login({ start, error, onClose }: {
-  start: (pending: Promise<Session>) => void, error: string, onClose: () => void
+function Login({ start, error, onClose, history }: {
+  start: (pending: Promise<Session>) => void, error: string, onClose: () => void, history: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState(error)
@@ -28,9 +33,9 @@ function Login({ start, error, onClose }: {
     })
     return () => { active = false }
   }, [start])
-  return <Modal title="내 단어장 로그인" className="compact login" onClose={onClose}>
+  return <Modal title={history ? '학습 기록 로그인' : '내 단어장 로그인'} className="compact login" onClose={onClose}>
     <img src="./duck.webp" alt="" width={148} />
-    <p>로그인하면 내 단어장이 자동으로 동기화돼요.</p>
+    <p>{history ? '로그인하면 학습 기록과 달성한 목표를 확인할 수 있어요.' : '로그인하면 내 단어장이 자동으로 동기화돼요.'}</p>
     <div ref={container} className="google-login" />
     {!loaded && !message && <p className="hint">Google 로그인을 준비하고 있어요.</p>}
     <button className="btn full primary" onClick={() => emailLogin().catch(error => setMessage(error instanceof LocalSetupError ? loginMessage(error) : '브라우저에서 세션 저장을 허용해 주세요.'))}>
@@ -46,6 +51,12 @@ export function Notebook({ Workspace }: { Workspace: React.ComponentType<{ sessi
   const [pending, setPending] = useState(loginAttempt)
   const [login, setLogin] = useState(false)
   const [error, setError] = useState('')
+  const hash = useSyncExternalStore(subscribePage, pageHash)
+  const needsLogin = !session && (hash === '#books' || hash === '#history')
+  function closeLogin() {
+    setLogin(false); setError(''); setPending(undefined)
+    if (needsLogin) location.replace('#dictionary')
+  }
   useEffect(() => {
     if (!pending) return
     let active = true
@@ -57,10 +68,10 @@ export function Notebook({ Workspace }: { Workspace: React.ComponentType<{ sessi
     return () => { active = false }
   }, [pending])
   if (pending) return <main className="connection"><img src="./duck.webp" alt="" width={150} />
-    <h1>단어장을 불러오고 있어요</h1><button className="text-link" onClick={() => { setPending(undefined); setLogin(false) }}>돌아가기</button></main>
+    <h1>단어장을 불러오고 있어요</h1><button className="text-link" onClick={closeLogin}>돌아가기</button></main>
   return <>
     <Workspace key={session ? 'owner' : 'visitor'} session={session} onLogin={() => { setError(''); setLogin(true) }} />
-    {login && canConnect && <Login start={setPending} error={error} onClose={() => setLogin(false)} />}
+    {canConnect && (login || needsLogin) && <Login start={setPending} error={error} history={hash === '#history'} onClose={closeLogin} />}
   </>
 }
 

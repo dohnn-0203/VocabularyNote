@@ -14,7 +14,10 @@ test('owner login requires matching PKCE state, nonce and a successful library r
   const callback = 'http://127.0.0.1:5173/'
   globalThis.location = { ...Object.fromEntries(['origin', 'pathname'].map(k => [k, new URL(callback)[k]])),
     assign: url => { target = new URL(url) }, search: '' }
-  globalThis.history = { replaceState: () => { location.search = '' } }
+  globalThis.history = { replaceState: (_, __, url) => {
+    location.search = ''
+    location.hash = new URL(url, callback).hash
+  } }
   globalThis.sessionStorage = {
     setItem: (key, v) => session.set(key, v), getItem: key => session.get(key), removeItem: key => session.delete(key),
   }
@@ -49,7 +52,9 @@ test('owner login requires matching PKCE state, nonce and a successful library r
   assert.equal(session.size, 0)
   for (const invalid of [true, false]) {
     badNonce = invalid
+    location.hash = '#history'
     await auth.emailLogin()
+    location.hash = ''
     location.search = '?code=fake&state=' + target.searchParams.get('state')
     if (invalid) await assert.rejects(auth.consumeCallback())
     else {
@@ -58,17 +63,18 @@ test('owner login requires matching PKCE state, nonce and a successful library r
       assert.equal(owner.sync.snapshot().library.words.length, 0)
     }
     assert.equal(location.search, '')
+    assert.equal(location.hash, invalid ? '' : '#history')
     assert.equal(session.size, 0)
   }
   assert.equal(mock.mock.calls.length, 4)
 
-  let google
+  let google, logoutHash
   globalThis.document = {
     createElement: () => ({}),
     head: { append: script => script.onload() },
   }
   globalThis.window = { google: { accounts: { id: {
-    initialize: args => { google = args }, renderButton: () => {},
+    initialize: args => { google = args }, renderButton: () => {}, disableAutoSelect: () => {},
   } } } }
   let result
   const element = { isConnected: true, hasChildNodes: () => false, clientWidth: 320 }
@@ -86,4 +92,7 @@ test('owner login requires matching PKCE state, nonce and a successful library r
   google.callback({ credential })
   assert.equal((await result).provider, 'google')
   assert.equal(session.size, 0)
+  location.reload = () => { logoutHash = location.hash }
+  await auth.signOut('google')
+  assert.equal(logoutHash, '')
 })

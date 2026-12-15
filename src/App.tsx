@@ -65,7 +65,9 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
   const [grid, setGrid] = useState(start.grid)
   const [blocked, setBlocked] = useState(start.error)
   const [error, setError] = useState('')
-  const [page, setPage] = useState(currentPage)
+  const guest = canConnect && !session
+  const [activePage, setPage] = useState(currentPage)
+  const page = guest ? 'dictionary' : activePage
   const [lookup, setLookup] = useState('')
   const [search, setSearch] = useState('')
   const [searching, setSearching] = useState(false)
@@ -134,11 +136,17 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     close(); window.scrollTo(0, 0)
   }
   useEffect(() => {
+    if (guest) return
     const navigate = () => resetPage(currentPage())
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
-  }, [])
+  }, [guest])
   function showPage(next: Page) {
+    if (guest && next !== 'dictionary') {
+      close()
+      location.hash = next
+      return
+    }
     if (next !== currentPage()) location.hash = next === 'books' ? '' : next
     resetPage(next)
   }
@@ -184,7 +192,10 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     } else close()
     notify('단어장을 삭제했어요.')
   }
-  function openGoal() { setDialog({ type: 'goal' }) }
+  function openGoal() {
+    if (guest) showPage('history')
+    else setDialog({ type: 'goal' })
+  }
   function settings() { setDialog({ type: 'settings' }) }
   function answer(word: Word, success: boolean, mode: 'quiz' | 'cards' | 'check') {
     const day = localDate()
@@ -197,9 +208,9 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     close(); notify('저장했어요.')
   }
   const sidebar = <Sidebar lib={lib} group={query || page !== 'books' ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
-    createBook={() => setDialog({ type: 'editBook' })} editGoal={openGoal} />
+    createBook={() => guest ? showPage('books') : setDialog({ type: 'editBook' })} editGoal={openGoal} />
   return <Feedback.Provider value={{ speed: lib.speed, notify }}>
-    <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={canConnect && !session} name={lib.name} page={page} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
+    <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={guest} name={lib.name} page={page} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
       onMenu={() => setDialog({ type: 'drawer' })} settings={settings} search={search} onSearch={handleSearch}
       searching={searching} setSearching={setSearching} />
     {(blocked || error) && <div className="save-warning" role="alert">
@@ -210,7 +221,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
       {sidebar}
       <main>
         <AccountBar session={session} onLogin={onLogin} />
-        {page === 'dictionary' ? <Dictionary term={lookup} onTerm={setLookup} lib={lib} temporary={canConnect && !session}
+        {page === 'dictionary' ? <Dictionary term={lookup} onTerm={setLookup} lib={lib} temporary={guest}
           onAdd={preset => setDialog({ type: 'editWord', preset })} onBook={choose} />
         : page === 'history' ? <History lib={lib} editGoal={openGoal} /> : <>
           <Hero book={book} title={title} total={selected.length} learned={learned} words={visible}
