@@ -1,0 +1,64 @@
+import { curated } from './dictionary/curated.ts'
+import { normalize, shuffle, type Word } from './model.ts'
+
+export type QuizMode = { format: 'typing' | 'choice', target: 'term' | 'meaning' }
+export type Question = { word: Word, choices: string[], accepted: Set<string> }
+type Pair = Pick<Word, 'term' | 'meaning'>
+
+const extras: Pair[] = Array.from(curated, ([term, entry]) => ({ term, meaning: entry.senses[0].meaning }))
+
+function key(text: string) {
+  return normalize(text.normalize('NFC').replace(/[’‘]/g, "'")).replace(/\s*([,;/])\s*/g, '$1')
+}
+
+// Keep the complete definition and also accept one of its listed senses.
+function variants(word: Pair, target: QuizMode['target']) {
+  const full = key(word[target])
+  if (target === 'term') return [full]
+  const parts = word.meaning.split(/[,;/，、；\n]+(?![^()]*\))/).map(key).filter(Boolean)
+  return [full, ...parts.filter(s => s !== full)]
+}
+
+export function isCorrect(question: Question, input: string) {
+  const answer = key(input)
+  return !!answer && question.accepted.has(answer)
+}
+
+export function questionsFor(words: Word[], pool: Word[], limit: number, mode: QuizMode): Question[] {
+  const { target, format } = mode
+  const prompt = target === 'term' ? 'meaning' : 'term'
+  const solutions = new Map<string, Set<string>>()
+  // The same word may have been saved several times with different meanings, or vice versa.
+  for (const word of pool) {
+    const clue = key(word[prompt])
+    const valid = solutions.get(clue) ?? new Set<string>()
+    for (const value of variants(word, target)) valid.add(value)
+    solutions.set(clue, valid)
+  }
+  const candidates = format === 'choice' ? shuffle(pool) : []
+  return shuffle(words).slice(0, limit).map(word => {
+    const clue = key(word[prompt])
+    const accepted = solutions.get(clue) ?? new Set(variants(word, target))
+    if (format === 'typing') return { word, accepted, choices: [] }
+
+    const choices = [word[target]]
+    const blocked = new Set(accepted)
+    const senses = new Set(variants(word, 'meaning'))
+    function addOptions(list: Pair[]) {
+      const start = Math.floor(Math.random() * list.length)
+      for (let i = 0; i < list.length && choices.length < 4; i++) {
+        const other = list[(start + i) % list.length]
+        if (key(other[prompt]) === clue) continue
+        if (target === 'term' && variants(other, 'meaning').some(s => senses.has(s))) continue
+        const values = variants(other, target)
+        if (values.some(v => blocked.has(v))) continue
+        choices.push(other[target])
+        for (const value of values) blocked.add(value)
+      }
+    }
+    addOptions(candidates)
+    // Only the wrong options may come from the bundled dictionary in a small notebook.
+    if (choices.length < 4) addOptions(shuffle(extras))
+    return { word, accepted, choices: shuffle(choices) }
+  })
+}

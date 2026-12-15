@@ -11,7 +11,7 @@ body:has(dialog[open]) { overflow: hidden }
 .modal form { display: grid; gap: 17px }
 .modal form label, .modal legend { display: block; color: #42495e; font-size: 14px; font-weight: 640; min-width: 0 }
 .modal label small { color: var(--muted); margin-left: 3px; font-size: 12px; font-weight: 500 }
-.modal form :is(input:not([type=checkbox],[type=file]), select, textarea) { display: block; width: 100%; padding: 11px 13px; background: white; border-radius: 10px; border: 1px solid #dfe2ed; font-size: 16px; font-weight: 475; color: #272a3c; min-height: 45px; margin-top: 7px; resize: vertical }
+.modal form :is(input:not([type=checkbox],[type=file],[type=radio]), select, textarea) { display: block; width: 100%; padding: 11px 13px; background: white; border-radius: 10px; border: 1px solid #dfe2ed; font-size: 16px; font-weight: 475; color: #272a3c; min-height: 45px; margin-top: 7px; resize: vertical }
 .modal form :is(input, select, textarea):focus { border-color: #8d7cf4; box-shadow: 0 0 0 3px #f1edff; outline: 0 }
 .modal form :is(input, textarea)::placeholder { color: #a3a8b8 }
 .modal .form-pair { display: grid; grid-template-columns: 1fr 115px; gap: 13px }
@@ -38,16 +38,45 @@ body:has(dialog[open]) { overflow: hidden }
 .save-warning { background: #ffeee9; padding: 14px; color: #993f2b; font-size: 14px; text-align: center }
 .save-warning button { font-weight: 700; margin-left: 12px; text-decoration: underline }
 .study { width: min(540px, 100% - 32px) }
+.quiz-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 9px }
+.modal .quiz-modes label { position: relative; padding: 13px 15px; border-radius: 13px; border: 1px solid #dfe2ed; cursor: pointer; color: var(--ink); transition: background-color .15s, border-color .15s }
+.quiz-modes input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer }
+.quiz-modes span, .quiz-modes strong { display: flex; align-items: center; gap: 6px }
+.quiz-modes span { color: #70788e; font-size: 13px; font-weight: 580 }
+.quiz-modes span svg:nth-child(2) { margin-left: auto }
+.quiz-modes strong { margin-top: 6px; font-size: 17px; font-weight: 680 }
+.quiz-modes strong svg { opacity: .65 }
+.modal .quiz-modes label:hover { border-color: #b7abff }
+.modal .quiz-modes label:has(:checked) { border-color: var(--purple); box-shadow: inset 0 0 0 .5px var(--purple); background: #f5f3ff; color: #5844d9 }
+.quiz-modes :checked + span { color: var(--accent) }
+.quiz-modes label:has(:focus-visible) { outline: 3px solid #b8afff; outline-offset: 2px }
+.quiz-options .form-pair { grid-template-columns: minmax(0,1fr) 120px }
+.quiz-options .hint { font-size: 13px; margin: -6px 0 -8px }
 .study header { margin-bottom: 12px }
 .study-progress { display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 14px; font-weight: 560 }
 .flash { padding: 28px 10px; margin: 20px 0; background: linear-gradient(145deg,#f6f5ff,#eeebff); border-radius: 16px; text-align: center; overflow-wrap: anywhere }
 .flash p { font-size: 14px; font-weight: 530; color: #716f91 }
 .flash h3 { font-size: clamp(26px, 4vw, 32px); font-weight: 730; margin-top: 12px; letter-spacing: -.025em }
 .flash h3 .speaker { margin-left: 10px; background: #fff; vertical-align: 3px }
+.flash .meaning-clue { font-size: clamp(21px, 4.5vw, 26px); word-break: keep-all }
 .flash .phonetic { margin-top: 3px; color: #726f92 }
 .flash-back { display: grid; margin: 17px 6px 0; gap: 6px }
 .flash-back .definition { font-size: 19px; margin: 0 0 6px }
 .flash-back small { font-size: 14px; color: var(--body) }
+.flash-back > strong { font-size: 21px }
+.flash-back .speaker { margin-left: 8px; background: #fff; vertical-align: middle }
+.review-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 225px }
+.review-card h3 { margin-top: 0; max-width: 100% }
+.review-card .speaker { position: relative; z-index: 1 }
+.show-meaning { margin-top: 22px; color: var(--accent); font-size: 15px; font-weight: 620 }
+.show-meaning::before { content: ''; position: absolute; inset: 0; border-radius: 16px }
+.review-card .flash-back { max-width: 100% }
+.btn.card-next { display: flex; margin: 2px auto 0; border-radius: 50%; padding: 0; width: 54px; height: 54px }
+.modal .write-answer input[type=text] { border: 0; border-bottom: 2px solid #c9ccdc; border-radius: 0; box-shadow: none; text-align: center; width: min(100%, 340px); margin: 0 auto; padding: 8px 4px; font-size: 22px; font-weight: 570; caret-color: var(--purple) }
+.modal .write-answer input[type=text]:focus { border-color: var(--purple) }
+.written-answer { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 4px; overflow-wrap: anywhere; font-size: 19px; font-weight: 620 }
+.written-answer.correct { color: #138366 }
+.written-answer.incorrect { color: #cf3750 }
 .answers { display: grid; gap: 10px }
 .answers button { font-size: 16px; border: 1px solid #e3e5ee; text-align: left; min-height: 52px; padding: 10px 16px; border-radius: 12px; display: flex; align-items: center; gap: 12px; font-weight: 540; color: var(--body); overflow-wrap: anywhere }
 .answers button:disabled { opacity: 1 }
@@ -56,7 +85,8 @@ body:has(dialog[open]) { overflow: hidden }
 .answers button svg { margin-left: auto }
 .answers .correct { background: #edfbf6; border-color: #82d7b8; color: #168260 }
 .answers .incorrect { background: #ffeeef; border-color: #feb8be; color: #df4c60 }
-.quiz-feedback { margin-top: 18px; display: flex; gap: 10px; justify-content: space-between; align-items: center; font-size: 15px; color: #138366 }
+.quiz-feedback { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; font-size: 15px; color: #138366 }
+.quiz-feedback .btn { margin-left: auto }
 .results { text-align: center; padding-top: 6px }
 .results h3 { font-size: 24px; margin-block: 12px 6px }
 .results p { margin-bottom: 20px; color: var(--body) }

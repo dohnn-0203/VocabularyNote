@@ -15,7 +15,6 @@ export type Library = {
   version: 1, books: Book[], words: Word[], days: Record<string, Day>,
   goal: number, name: string, speed: number,
 }
-export type Question = { word: Word, choices: string[] }
 export const key = 'vocanote.library.v1'
 
 function ensureBook(books: Book[]): Book[] {
@@ -84,20 +83,6 @@ export function shuffle<T>(items: T[]) {
   return list
 }
 
-// Keep questions usable for small notebooks. A single available meaning uses self-grading.
-export function questionsFor(words: Word[], pool: Word[], limit: number): Question[] {
-  return shuffle(words).slice(0, limit).map(word => {
-    const distractors = new Map<string, string>()
-    for (const other of shuffle(pool)) {
-      if (normalize(other.term) !== normalize(word.term) && normalize(other.meaning) !== normalize(word.meaning)) {
-        distractors.set(normalize(other.meaning), other.meaning)
-      }
-      if (distractors.size === 3) break
-    }
-    return { word, choices: shuffle([word.meaning, ...distractors.values()]) }
-  })
-}
-
 export function record(lib: Library, id: string, success: boolean, mode: 'quiz' | 'cards' | 'check', date = localDate()): Library {
   const day = lib.days[date] ?? { studied: [], correct: 0, answers: 0 }
   const studied = day.studied.includes(id) ? day.studied : [...day.studied, id]
@@ -107,7 +92,7 @@ export function record(lib: Library, id: string, success: boolean, mode: 'quiz' 
     days: { ...lib.days, [date]: {
       studied, correct: day.correct + Number(quiz && success), answers: day.answers + Number(quiz),
     } },
-    words: lib.words.map(w => w.id !== id ? w : {
+    words: mode === 'cards' ? lib.words : lib.words.map(w => w.id !== id ? w : {
       ...w, known: success, wrong: quiz ? !success : w.wrong,
     }),
   }

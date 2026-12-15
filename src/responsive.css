@@ -168,6 +168,12 @@
   .modal .form-pair { grid-template-columns: 1fr 96px; gap: 10px }
   .modal .actions button, .data-tools .btn { padding-inline: 8px; font-size: 14px }
   .quiz-feedback { font-size: 14px }
+  .modal .quiz-modes label { padding: 11px 10px }
+  .quiz-modes strong { font-size: 15px; gap: 4px }
+  .study .flash { padding: 22px 10px; margin: 16px 0 }
+  .study .answers { gap: 8px }
+  .study .answers button { padding: 8px 12px; min-height: 46px }
+  .quiz-feedback .btn { padding-inline: 12px }
   .history { padding: 20px 14px }
   .history-title h1 { font-size: 20px }
   .history-title button { padding-inline: 12px; font-size: 14px }

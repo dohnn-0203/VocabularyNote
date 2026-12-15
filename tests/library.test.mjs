@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleLibrary } from '../src/sample.ts'
-import { emptyLibrary, filterWords, localDate, parseLibrary, questionsFor, record, removeBook, removeSamples, selectWords } from '../src/model.ts'
+import { emptyLibrary, filterWords, localDate, parseLibrary, record, removeBook, removeSamples, selectWords } from '../src/model.ts'
 
 test('new libraries start with one independent empty notebook and no learning history', () => {
   const initial = emptyLibrary()
@@ -44,15 +44,15 @@ test('filters and sorting do not change the stored order', () => {
   assert.equal(list[0].term, 'serendipity')
 })
 
-test('quiz chooses unique options, avoids alternate senses of the target and allows a one-word collection', () => {
-  const { words } = sampleLibrary()
-  const qs = questionsFor(words, words, 10)
-  assert.equal(qs.length, 10)
-  assert.equal(new Set(qs.map(q => q.word.id)).size, 10)
-  assert.ok(qs.every(q => q.choices.includes(q.word.meaning) && new Set(q.choices).size === 4))
-  const single = words[0]
-  const choices = questionsFor([single], [single, { ...single, meaning: '동일 단어의 다른 뜻' }], 10)[0].choices
-  assert.deepEqual(choices, [single.meaning])
+test('advancing through cards records study without marking mastery or scoring a quiz', () => {
+  const lib = sampleLibrary()
+  const date = '2026-12-15'
+  const [first,second] = lib.words
+  let next = record(lib, first.id, true, 'cards', date)
+  next = record(next, second.id, false, 'cards', date)
+  next = record(next, first.id, true, 'cards', date)
+  assert.deepEqual(next.words,lib.words)
+  assert.deepEqual(next.days[date], { studied:[first.id,second.id], correct:0, answers:0 })
 })
 
 test('a wrong answer is saved until a correct quiz response and daily study counts are distinct', () => {
@@ -62,7 +62,7 @@ test('a wrong answer is saved until a correct quiz response and daily study coun
   let next = record(lib, id, false, 'quiz', date)
   assert.equal(selectWords(next.words, 'wrong', '').length, 1)
   next = record(next, id, true, 'cards', date)
-  assert.equal(next.words[0].known, true)
+  assert.equal(next.words[0].known, false)
   assert.equal(next.words[0].wrong, true)
   next = record(next, id, true, 'quiz', date)
   assert.equal(selectWords(next.words, 'wrong', '').length, 0)

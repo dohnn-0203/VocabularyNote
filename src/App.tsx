@@ -7,7 +7,8 @@ import type { Session as CloudSession } from './cloud/auth'
 import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
 import type { Book, Filter, Library, Sort, Word } from './model'
-import { emptyLibrary, filterWords, groups, key, localDate, parseLibrary, questionsFor, record, removeBook, selectWords, shuffle } from './model'
+import { emptyLibrary, filterWords, groups, key, localDate, parseLibrary, record, removeBook, selectWords, shuffle } from './model'
+import { questionsFor, type QuizMode } from './quiz'
 import { Confirm, Feedback, Modal } from './ui'
 import { Header, Hero, Sidebar, type Page } from './Navigation'
 import { Dictionary } from './dictionary/Dictionary'
@@ -19,7 +20,8 @@ import { History } from './History'
 import { version } from '../package.json'
 
 type Dialog =
-  | { type: 'drawer' | 'settings' | 'goal' | 'quiz' | 'admin' }
+  | { type: 'drawer' | 'settings' | 'goal' | 'admin' }
+  | { type: 'quiz', current?: Word[] }
   | { type: 'editWord', word?: Word, preset?: WordPreset }
   | { type: 'editBook', book?: Book }
   | { type: 'deleteBook', book: Book }
@@ -164,8 +166,8 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
     }
     if (value) window.scrollTo(0, 0)
   }
-  function quiz(words: Word[], limit = 10) {
-    if (words.length) setDialog({ type: 'study', session: { mode: 'quiz', items: questionsFor(words, lib.words, limit) } })
+  function quiz(words: Word[], limit: number, config: QuizMode) {
+    if (words.length) setDialog({ type: 'study', session: { mode: 'quiz', config, items: questionsFor(words, lib.words, limit, config) } })
   }
   function saveBook(draft: Book) {
     const existed = lib.books.some(b => b.id === draft.id)
@@ -229,8 +231,8 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
         : page === 'history' ? <History lib={lib} editGoal={openGoal} /> : <>
           <Hero book={book} title={title} total={selected.length} learned={learned} words={visible}
             edit={() => setDialog({ type: 'editBook', book })} remove={() => book && setDialog({ type: 'deleteBook', book })}
-            onCards={() => setDialog({ type: 'study', session: { mode: 'cards', items: visible.map(word => ({ word, choices: [] })) } })}
-            onQuiz={() => quiz(visible)} />
+            onCards={() => setDialog({ type: 'study', session: { mode: 'cards', words: visible } })}
+            onQuiz={() => setDialog({ type: 'quiz', current: visible })} />
           <WordList words={visible} total={selected.length} learned={learned} filter={filter} onFilter={setFilter}
             onLookup={term => { setLookup(term || query); showPage('dictionary') }}
             sort={sort} onSort={changeSort} grid={grid} onGrid={setGrid} hide={hide} onHide={() => setHide(!hide)}
@@ -257,7 +259,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
       message={`‘${dialog.word.term}’ 단어가 단어장에서 삭제돼요.`} onAccept={() => {
         setLib({ ...lib, words: lib.words.filter(w => w.id !== dialog.word.id) }); close(); notify('단어를 삭제했어요.')
       }} />}
-    {dialog?.type === 'quiz' && <QuizOptions lib={lib} group={group} onStart={quiz} onClose={close} />}
+    {dialog?.type === 'quiz' && <QuizOptions lib={lib} group={group} current={dialog.current} onStart={quiz} onClose={close} />}
     {dialog?.type === 'study' && <Study session={dialog.session} pool={lib.words} onClose={close}
       onAnswer={(word, success) => answer(word, success, dialog.session.mode)} />}
     {toast && createPortal(<div className="toast" role="status">{toast.text}</div>,
