@@ -14,6 +14,7 @@ import { EditBook, EditWord, GoalDialog, Settings, type WordPreset } from './Edi
 import { QuizOptions, Study } from './Study'
 import type { Session } from './Study'
 import { History } from './History'
+import { version } from '../package.json'
 
 type Dialog =
   | { type: 'drawer' | 'settings' | 'goal' | 'quiz' }
@@ -238,6 +239,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
         </>}
       </main>
     </div>
+    <footer className="site-version">VocaNote v{version}</footer>
     <BackToTop />
     {dialog?.type === 'drawer' && <Modal title="단어장 목록" onClose={close} className="drawer">{sidebar}</Modal>}
     {dialog?.type === 'settings' && <Settings cloud={!!session} lib={lib} onSave={replaceLibrary} onClose={close} />}

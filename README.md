@@ -68,13 +68,15 @@ Node.js 24와 pnpm 11 환경에서 확인했습니다. 처음 소스를 설치�
 
 PC와 휴대폰이 같은 신뢰할 수 있는 Wi-Fi에 연결되어 있다면 프로젝트 폴더에서 `pnpm preview:lan`을 실행하고 표시되는 Network 주소를 휴대폰 브라우저에서 엽니다. 실행 중에는 네트워크에 접속할 수 있는 기기가 정적 사이트에 접근할 수 있습니다. `Ctrl+C`로 서버를 종료합니다. 휴대폰용 정적 미리보기에는 소유자 로그인과 동기화가 포함되지 않습니다.
 
-## Cloudflare Pages에 배포하기
+## 버전 관리와 배포
 
-GitHub에 코드를 푸시해도 사이트는 변경되지 않습니다. 소유자 PC에서 다음 순서로 배포합니다.
+화면 맨 아래의 버전은 `package.json`의 `version` 값입니다. 수정한 버전은 로컬에서 검증하고 GitHub에 커밋합니다. GitHub에 푸시해도 라이브 사이트는 변경되지 않습니다.
+
+라이브 배포 요청이 있을 때만 해당 버전의 커밋을 확인하고 소유자 PC에서 다음 순서로 Cloudflare Pages에 배포합니다.
 
 1. `pnpm test`, `pnpm build`, `node tools/pages.mjs`를 차례로 실행합니다. 검사가 실패하면 배포를 중단하고 원인을 확인합니다.
 2. 마지막 명령이 출력한 폴더의 **내용만** ZIP으로 압축합니다. ZIP 최상위에 `index.html`, `_headers`, `signin.json`, `assets/` 등이 있어야 합니다. 상위 폴더에는 개인 파일이 있으므로 업로드하지 마세요.
 3. Cloudflare Pages의 `vocanote` 프로젝트에서 Direct Upload로 프로덕션에 ZIP을 배포합니다. Git 연동이나 Functions는 사용하지 않습니다.
-4. [공개 사이트](https://vocanote.pages.dev/)에서 사전 검색과 로그인 창을 확인합니다. 미리보기 주소에서는 클라우드 로그인이 비활성화됩니다.
+4. [공개 사이트](https://vocanote.pages.dev/)에서 맨 아래 버전이 배포한 버전과 일치하는지 확인하고 사전 검색과 로그인 창을 점검합니다. 미리보기 주소에서는 클라우드 로그인이 비활성화됩니다.
 
 [삽화 제작 정보](./design/illustration.md)와 [Pretendard 글꼴 라이선스](./design/Pretendard-LICENSE.txt)를 확인할 수 있습니다. 빌드하면 라이브러리와 글꼴의 라이선스가 `dist/THIRD-PARTY-NOTICES.txt`와 단독 HTML 파일에 포함됩니다.

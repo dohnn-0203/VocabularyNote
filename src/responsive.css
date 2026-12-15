@@ -70,7 +70,7 @@
   .topbar nav button.current svg { stroke-width: 2.35; fill: var(--tint) }
   .topbar nav .current::after { display: none }
   .search-field { width: min(38vw, 234px) }
-  .layout { margin-bottom: calc(88px + env(safe-area-inset-bottom)) }
+  .site-version { padding: 20px 0 calc(84px + env(safe-area-inset-bottom)) }
   .hero { padding: 22px 24px }
   .hero h1 { font-size: 26px }
   .word-row { column-gap: 9px; padding-inline: 10px 7px }
