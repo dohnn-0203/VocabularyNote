@@ -25,9 +25,8 @@ export async function emailLogin() {
   location.assign(authServer + '/oauth2/authorize?' + query)
 }
 
-// Same-tab OpenID Connect for mobile browsers that close or block popup windows.
 export async function googleRedirect() {
-  if (!canConnect || !onPages) throw new LocalSetupError()
+  if (!canConnect) throw new LocalSetupError()
   const { googleClient } = await connection()
   const state = random(), nonce = random()
   sessionStorage.setItem(googleKey, JSON.stringify({
@@ -56,13 +55,11 @@ async function finishGoogle(fragment: URLSearchParams) {
 
 export function consumeCallback(): Promise<Session> | undefined {
   if (!canConnect) return
-  if (onPages) {
-    const fragment = new URLSearchParams(location.hash.slice(1))
-    if (fragment.has('id_token') || fragment.has('error') || fragment.has('access_token')) {
-      // Strip the entire response synchronously before rendering or starting any requests.
-      history.replaceState(null, '', callback)
-      return finishGoogle(fragment)
-    }
+  const fragment = new URLSearchParams(location.hash.slice(1))
+  if (fragment.has('id_token') || fragment.has('error') || fragment.has('access_token')) {
+    // Clear the response before rendering the app or starting any requests.
+    history.replaceState(null, '', callback)
+    return finishGoogle(fragment)
   }
   const query = new URLSearchParams(location.search)
   if (!query.has('code') && !query.has('error')) return
@@ -101,68 +98,11 @@ async function startSession(provider: Provider, token: string, nonce: string): P
   return { provider, sync: new LibrarySync(api, library, remote.revision), expires: claims.exp * 1000 }
 }
 
-type GoogleResponse = { credential: string, state?: string }
-type GoogleIdentity = {
-  initialize: (options: { client_id: string, nonce: string, auto_select: false, callback: (data: GoogleResponse) => void }) => void
-  renderButton: (element: HTMLElement, options: Record<string, string | number | (() => void)>) => void
-  disableAutoSelect: () => void
-}
-declare global {
-  interface Window { google?: { accounts: { id: GoogleIdentity } } }
-}
-
-type StartLogin = (pending: Promise<Session>) => void
-let googleReady: Promise<GoogleIdentity> | undefined
-let activeButton: { button: HTMLElement, state: string, start: StartLogin } | undefined
-
-async function setupGoogle() {
-  const { googleClient } = await connection()
-  await new Promise<void>((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = 'https://accounts.google.com/gsi/client'
-    script.async = true
-    function failed() {
-      clearTimeout(timer)
-      script.remove()
-      reject(new Error())
-    }
-    const timer = setTimeout(failed, 12000)
-    script.onload = () => { clearTimeout(timer); resolve() }
-    script.onerror = failed
-    document.head.append(script)
-  })
-  const google = window.google?.accounts.id
-  if (!google) throw new Error()
-  // GIS has one configuration per page. Match each response to the dialog that opened it.
-  const nonce = random()
-  google.initialize({ client_id: googleClient, auto_select: false, nonce, callback: ({ credential, state }) => {
-    const current = activeButton
-    if (!current?.button.isConnected || current.state !== state) return
-    activeButton = undefined
-    current.start(startSession('google', credential, nonce))
-  } })
-  return google
-}
-
-export async function renderGoogle(button: HTMLElement, start: StartLogin, onClick: () => void) {
-  const google = await (googleReady ??= setupGoogle().catch(error => {
-    googleReady = undefined
-    throw error
-  }))
-  if (!button.isConnected || button.hasChildNodes()) return
-  const state = random()
-  activeButton = { button, state, start }
-  google.renderButton(button, { theme: 'outline', type: 'standard', size: 'large', locale: 'ko',
-    state, click_listener: onClick,
-    text: 'continue_with', shape: 'rectangular', width: Math.min(350, button.clientWidth) })
-}
-
 export async function signOut(provider: Provider) {
   if (provider === 'email') {
     const { authServer, emailClient } = await connection()
     location.replace(authServer + '/logout?' + new URLSearchParams({ client_id: emailClient, logout_uri: callback }))
   } else {
-    window.google?.accounts.id.disableAutoSelect()
     history.replaceState(null, '', callback)
     location.reload()
   }

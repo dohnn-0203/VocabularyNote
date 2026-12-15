@@ -11,9 +11,9 @@ test('owner login requires matching PKCE state, nonce and a successful library r
   })
   let target
   const session = new Map()
-  const callback = 'http://127.0.0.1:5173/'
+  const callback = 'http://localhost:5173/'
   globalThis.location = { ...Object.fromEntries(['origin', 'pathname'].map(k => [k, new URL(callback)[k]])),
-    assign: url => { target = new URL(url) }, search: '' }
+    assign: url => { target = new URL(url) }, hash: '', search: '' }
   globalThis.history = { replaceState: (_, __, url) => {
     location.search = ''
     location.hash = new URL(url, callback).hash
@@ -68,35 +68,30 @@ test('owner login requires matching PKCE state, nonce and a successful library r
   }
   assert.equal(mock.mock.calls.length, 4)
 
-  let google, googleButton, logoutHash
-  globalThis.document = {
-    createElement: () => ({}),
-    head: { append: script => script.onload() },
+  // The local site uses the same full-page sign-in as the public site, with no Google SDK.
+  let logoutHash, priorState
+  for (const accepted of [false, true]) {
+    await auth.googleRedirect()
+    assert.equal(target.origin, 'https://accounts.google.com')
+    assert.equal(target.searchParams.get('redirect_uri'), callback)
+    assert.equal(target.searchParams.get('client_id'), '100-example.apps.googleusercontent.com')
+    const state = target.searchParams.get('state')
+    assert.ok(state && state !== priorState)
+    priorState = state
+    const payload = { nonce: target.searchParams.get('nonce'), exp: Date.now()/1000 + 3600 }
+    const credential = 'test.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.test'
+    mock.mock.mockImplementation(async url => {
+      assert.ok(url.endsWith('/library/google'))
+      if (!accepted) return new Response(null, { status: 403 })
+      return Response.json({ revision: null, library: null })
+    })
+    location.hash = '#state=' + state + '&id_token=' + credential
+    const result = auth.consumeCallback()
+    assert.equal(location.hash, '')
+    if (accepted) assert.equal((await result).provider, 'google')
+    else await assert.rejects(result, error => error.status === 403)
+    assert.equal(session.size, 0)
   }
-  globalThis.window = { google: { accounts: { id: {
-    initialize: args => { google = args }, renderButton: (_, options) => { googleButton = options }, disableAutoSelect: () => {},
-  } } } }
-  let result
-  const element = { isConnected: true, hasChildNodes: () => false, clientWidth: 320 }
-  const showGoogle = () => auth.renderGoogle(element, pending => { result = pending }, () => {})
-  await showGoogle()
-  assert.equal(google.client_id, '100-example.apps.googleusercontent.com')
-  const payload = { nonce: google.nonce, exp: Date.now()/1000 + 3600 }
-  const credential = 'test.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.test'
-  mock.mock.mockImplementation(async () => new Response(null, { status: 403 }))
-  const initialState = googleButton.state
-  assert.ok(initialState)
-  google.callback({ credential, state: initialState })
-  await assert.rejects(result, error => error.status === 403)
-  await showGoogle()
-  assert.notEqual(googleButton.state, initialState)
-  mock.mock.mockImplementation(async url => {
-    assert.ok(url.endsWith('/library/google'))
-    return Response.json({ revision: null, library: null })
-  })
-  google.callback({ credential, state: googleButton.state })
-  assert.equal((await result).provider, 'google')
-  assert.equal(session.size, 0)
   location.reload = () => { logoutHash = location.hash }
   await auth.signOut('google')
   assert.equal(logoutHash, '')

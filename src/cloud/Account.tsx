@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { CloudCheck, CloudOff, CloudUpload, Download, LogIn, LogOut, Mail, RefreshCw } from 'lucide-react'
 import { Confirm, Modal } from '../ui'
 import { downloadLibrary } from '../Editors'
-import { consumeCallback, emailLogin, googleRedirect, loginMessage, renderGoogle, signOut } from './auth'
+import { consumeCallback, emailLogin, googleRedirect, loginMessage, signOut } from './auth'
 import { callback, canConnect, LocalSetupError, onPages } from './connection'
 import type { Session } from './auth'
 import type { Phase } from './sync'
@@ -20,36 +20,28 @@ const labels: Record<Phase, string> = {
   full: '동기화 용량을 초과했어요', invalid: '단어장을 확인할 수 없어요',
 }
 
-function Login({ start, error, onClose, history }: {
-  start: (pending: Promise<Session>) => void, error: string, onClose: () => void, history: boolean
+function Login({ error, onClose, history }: {
+  error: string, onClose: () => void, history: boolean
 }) {
-  const container = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState(error)
-  const [loaded, setLoaded] = useState(false)
-  const [popupHelp, setPopupHelp] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  const [sameTab] = useState(() => onPages && window.matchMedia('(max-width: 680px), (pointer: coarse)').matches)
+  const [leaving, setLeaving] = useState(false)
   const [copied, setCopied] = useState(false)
   const embedded = onPages && /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(navigator.userAgent)
   useEffect(() => {
-    if (sameTab) return
-    let active = true
-    let timer: ReturnType<typeof setTimeout>
-    renderGoogle(container.current!, start, () => {
-      if (!active) return
-      setMessage('')
-      clearTimeout(timer)
-      timer = setTimeout(() => setPopupHelp(true), 4500)
-    }).then(() => { if (active) setLoaded(true) }).catch(error => {
-      if (active) setMessage(error instanceof LocalSetupError ? loginMessage(error) : 'Google 버튼을 불러올 수 없어요. Chrome이나 Safari에서 사이트를 직접 열어 주세요.')
-    })
-    return () => { active = false; clearTimeout(timer) }
-  }, [start, attempt, sameTab])
-  function retryGoogle() {
-    setPopupHelp(false)
-    setLoaded(false)
+    // The browser may restore this dialog from its back/forward cache.
+    function ready() { setLeaving(false) }
+    window.addEventListener('pageshow', ready)
+    return () => window.removeEventListener('pageshow', ready)
+  }, [])
+  async function signIn(redirect: () => Promise<void>) {
+    if (leaving) return
+    setLeaving(true)
     setMessage('')
-    setAttempt(n => n + 1)
+    try { await redirect() }
+    catch (error) {
+      setMessage(error instanceof LocalSetupError ? loginMessage(error) : '브라우저에서 세션 저장을 허용한 뒤 다시 시도해 주세요.')
+      setLeaving(false)
+    }
   }
   return <Modal title={history ? '학습 기록 로그인' : '내 단어장 로그인'} className="compact login" onClose={onClose}>
     <img src="./duck.webp" alt="" width={148} />
@@ -61,19 +53,14 @@ function Login({ start, error, onClose, history }: {
         catch { setMessage('vocanote.pages.dev 주소를 길게 눌러 복사해 주세요.') }
       }}>{copied ? '주소를 복사했어요' : 'vocanote.pages.dev 주소 복사'}</button>
     </div>}
-    {!sameTab && <div key={attempt} ref={container} className="google-login" />}
-    {!sameTab && !loaded && !message && <p className="hint">Google 로그인을 준비하고 있어요.</p>}
-    {onPages && <button className={sameTab ? 'btn full primary redirect-google' : 'text-link retry-google'}
-      onClick={() => googleRedirect().catch(error => setMessage(error instanceof LocalSetupError ? loginMessage(error) : '이 브라우저에서 세션 저장을 허용한 뒤 다시 시도해 주세요.'))}>
-      {sameTab ? 'Google 계정으로 계속하기' : '팝업 없이 Google 로그인'}
-    </button>}
-    <button className={sameTab ? 'btn full' : 'btn full primary'} onClick={() => emailLogin().catch(error => setMessage(error instanceof LocalSetupError ? loginMessage(error) : '브라우저에서 세션 저장을 허용해 주세요.'))}>
+    <button className="btn full primary redirect-google" disabled={leaving} onClick={() => signIn(googleRedirect)}>
+      Google 계정으로 계속하기
+    </button>
+    <button className="btn full" disabled={leaving} onClick={() => signIn(emailLogin)}>
       <Mail size={18} />이메일과 비밀번호로 로그인
     </button>
     {message && <p role="alert" className="error">{message}</p>}
-    {popupHelp && <p className="hint" role="status">{onPages ? '계정 창이 닫히면 위의 ‘팝업 없이 Google 로그인’을 선택해 주세요.' : '계정 선택 창이 안 열리면 Chrome이나 Safari에서 이 사이트의 팝업을 허용해 주세요.'}</p>}
-    {!sameTab && (popupHelp || (!loaded && message)) && <button className="text-link retry-google" onClick={retryGoogle}>Google 로그인 다시 시도</button>}
-    <p className="hint">{sameTab && 'Google 로그인 후 이 탭으로 돌아옵니다. '}처음 등록한 소유자 계정을 선택해 주세요. 로그인 전에 추가한 단어는 개인 단어장으로 옮겨지지 않아요.</p>
+    <p className="hint">처음 등록한 소유자 계정을 선택해 주세요. 로그인 전에 추가한 단어는 개인 단어장으로 옮겨지지 않아요.</p>
   </Modal>
 }
 
@@ -102,7 +89,7 @@ export function Notebook({ Workspace }: { Workspace: React.ComponentType<{ sessi
     <h1>단어장을 불러오고 있어요</h1><button className="text-link" onClick={closeLogin}>돌아가기</button></main>
   return <>
     <Workspace key={session ? 'owner' : 'visitor'} session={session} onLogin={() => { setError(''); setLogin(true) }} />
-    {canConnect && (login || needsLogin) && <Login start={setPending} error={error} history={hash === '#history'} onClose={closeLogin} />}
+    {canConnect && (login || needsLogin) && <Login error={error} history={hash === '#history'} onClose={closeLogin} />}
   </>
 }
 

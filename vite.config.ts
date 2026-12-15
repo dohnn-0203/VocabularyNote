@@ -6,7 +6,7 @@ export default defineConfig({
   base: './',
   server: {
     host: '127.0.0.1', port: 5173, strictPort: true, cors: false,
-    headers: { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' },
+    headers: { 'Cross-Origin-Opener-Policy': 'same-origin' },
   },
   plugins: [react(), {
     name: 'vocanote-local-login',

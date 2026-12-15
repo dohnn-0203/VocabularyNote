@@ -27,7 +27,7 @@ writeFileSync(join(release, 'signin.json'), JSON.stringify(routing))
 writeFileSync(join(release, '_headers'), [
   '/*',
   '  X-Content-Type-Options: nosniff',
-  '  Cross-Origin-Opener-Policy: same-origin-allow-popups',
+  '  Cross-Origin-Opener-Policy: same-origin',
   '  Referrer-Policy: strict-origin-when-cross-origin',
   '  Content-Security-Policy: frame-ancestors \'none\'; object-src \'none\'; base-uri \'self\'',
   '/signin.json',
