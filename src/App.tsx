@@ -7,16 +7,17 @@ import { ArrowUp } from 'lucide-react'
 import type { Book, Filter, Library, Sort, Word } from './model'
 import { emptyLibrary, filterWords, groups, key, localDate, parseLibrary, questionsFor, record, removeBook, selectWords, shuffle } from './model'
 import { Confirm, Feedback, Modal } from './ui'
-import { Header, Hero, Sidebar } from './Navigation'
+import { Header, Hero, Sidebar, type Page } from './Navigation'
+import { Dictionary } from './dictionary/Dictionary'
 import { WordList } from './WordList'
-import { EditBook, EditWord, GoalDialog, Settings } from './Editors'
+import { EditBook, EditWord, GoalDialog, Settings, type WordPreset } from './Editors'
 import { QuizOptions, Study } from './Study'
 import type { Session } from './Study'
 import { History } from './History'
 
 type Dialog =
   | { type: 'drawer' | 'settings' | 'goal' | 'quiz' }
-  | { type: 'editWord', word?: Word }
+  | { type: 'editWord', word?: Word, preset?: WordPreset }
   | { type: 'editBook', book?: Book }
   | { type: 'deleteBook', book: Book }
   | { type: 'deleteWord', word: Word }
@@ -52,6 +53,7 @@ function BackToTop() {
 
 const idleSubscribe = () => () => {}
 const emptySnapshot = () => undefined
+const currentPage = (): Page => location.hash === '#dictionary' ? 'dictionary' : location.hash === '#history' ? 'history' : 'books'
 
 export function App({ session, onLogin }: { session?: CloudSession, onLogin: () => void }) {
   const [start] = useState(() => initial(session))
@@ -63,7 +65,8 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
   const [grid, setGrid] = useState(start.grid)
   const [blocked, setBlocked] = useState(start.error)
   const [error, setError] = useState('')
-  const [history, setHistory] = useState(false)
+  const [page, setPage] = useState(currentPage)
+  const [lookup, setLookup] = useState('')
   const [search, setSearch] = useState('')
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState<Filter>('전체')
@@ -126,16 +129,29 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     setSort(sort)
     if (sort === '무작위순') setOrder(shuffle(lib.words.map(w => w.id)))
   }
-  function showPage(toHistory: boolean) {
-    setHistory(toHistory); setSearch(''); setSearching(false); setFilter('전체')
+  function resetPage(next: Page) {
+    setPage(next); setSearch(''); setSearching(false); setFilter('전체')
     close(); window.scrollTo(0, 0)
   }
+  useEffect(() => {
+    const navigate = () => resetPage(currentPage())
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+  function showPage(next: Page) {
+    if (next !== currentPage()) location.hash = next === 'books' ? '' : next
+    resetPage(next)
+  }
   function choose(id: string) {
-    setGroup(id); setHide(false); showPage(false)
+    setGroup(id); setHide(false); showPage('books')
   }
   function handleSearch(value: string) {
     setSearch(value); setFilter('전체')
-    if (value) { setHistory(false); window.scrollTo(0, 0) }
+    if (value && page !== 'books') {
+      window.history.replaceState(null, '', location.pathname + location.search)
+      setPage('books')
+    }
+    if (value) window.scrollTo(0, 0)
   }
   function quiz(words: Word[], limit = 10) {
     if (words.length) setDialog({ type: 'study', session: { mode: 'quiz', items: questionsFor(words, lib.words, limit) } })
@@ -149,6 +165,11 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     const existing = lib.words.find(row => row.id === w.id)
     const words = existing ? lib.words.map(row => row.id === w.id ? w : row) : [w, ...lib.words]
     setLib({ ...lib, words })
+    if (page === 'dictionary') {
+      setGroup(w.bookId); setSort('최신순'); setHide(false); close()
+      notify('‘' + lib.books.find(b => b.id === w.bookId)?.name + '’에 담았어요.')
+      return
+    }
     if (!existing || existing.bookId !== w.bookId) { choose(w.bookId); setSort('최신순') }
     else close()
     notify(existing ? '단어를 수정했어요.' : '단어를 추가했어요.')
@@ -157,7 +178,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     const next = removeBook(lib, b.id)
     if (next === lib) { close(); return }
     setLib(next)
-    if (b.id === group && !query && !history) {
+    if (b.id === group && !query && page === 'books') {
       const index = lib.books.findIndex(item => item.id === b.id)
       choose(next.books[Math.min(index, next.books.length - 1)].id)
     } else close()
@@ -175,10 +196,10 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     if (replace) { setBlocked(false); choose(next.books[0].id) }
     close(); notify('저장했어요.')
   }
-  const sidebar = <Sidebar lib={lib} group={query || history ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
+  const sidebar = <Sidebar lib={lib} group={query || page !== 'books' ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
     createBook={() => setDialog({ type: 'editBook' })} editGoal={openGoal} />
   return <Feedback.Provider value={{ speed: lib.speed, notify }}>
-    <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={canConnect && !session} name={lib.name} history={history} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
+    <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={canConnect && !session} name={lib.name} page={page} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
       onMenu={() => setDialog({ type: 'drawer' })} settings={settings} search={search} onSearch={handleSearch}
       searching={searching} setSearching={setSearching} />
     {(blocked || error) && <div className="save-warning" role="alert">
@@ -189,12 +210,15 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
       {sidebar}
       <main>
         <AccountBar session={session} onLogin={onLogin} />
-        {history ? <History lib={lib} editGoal={openGoal} /> : <>
+        {page === 'dictionary' ? <Dictionary term={lookup} onTerm={setLookup} lib={lib} temporary={canConnect && !session}
+          onAdd={preset => setDialog({ type: 'editWord', preset })} onBook={choose} />
+        : page === 'history' ? <History lib={lib} editGoal={openGoal} /> : <>
           <Hero book={book} title={title} total={selected.length} learned={learned} words={visible}
             edit={() => setDialog({ type: 'editBook', book })} remove={() => book && setDialog({ type: 'deleteBook', book })}
             onCards={() => setDialog({ type: 'study', session: { mode: 'cards', items: visible.map(word => ({ word, choices: [] })) } })}
             onQuiz={() => quiz(visible)} />
           <WordList words={visible} total={selected.length} learned={learned} filter={filter} onFilter={setFilter}
+            onLookup={term => { setLookup(term || query); showPage('dictionary') }}
             sort={sort} onSort={changeSort} grid={grid} onGrid={setGrid} hide={hide} onHide={() => setHide(!hide)}
             group={group} searching={!!query} onEdit={word => setDialog({ type: 'editWord', word })}
             onCheck={w => w.known ? setLib({ ...lib, words: lib.words.map(x => x.id === w.id ? { ...x, known: false } : x) }) : answer(w, true, 'check')}
@@ -208,7 +232,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     {dialog?.type === 'settings' && <Settings cloud={!!session} lib={lib} onSave={replaceLibrary} onClose={close} />}
     {dialog?.type === 'goal' && <GoalDialog goal={lib.goal} onSave={goal => { setLib({ ...lib, goal }); close() }} onClose={close} />}
     {dialog?.type === 'editBook' && <EditBook book={dialog.book} books={lib.books} onSave={saveBook} onClose={close} />}
-    {dialog?.type === 'editWord' && <EditWord word={dialog.word} active={group} lib={lib} onSave={saveWord} onClose={close} prefill={query} />}
+    {dialog?.type === 'editWord' && <EditWord word={dialog.word} preset={dialog.preset} active={group} lib={lib} onSave={saveWord} onClose={close} prefill={query} />}
     {dialog?.type === 'deleteBook' && <Confirm title="단어장을 삭제할까요?" accept="삭제" onClose={close}
       message={`‘${dialog.book.name}’ 단어장(단어 ${lib.words.filter(w => w.bookId === dialog.book.id).length}개)을 삭제하면 되돌릴 수 없어요.` +
         (lib.books.length === 1 ? ' 마지막 단어장이므로 빈 ‘내 단어장’이 새로 생겨요.' : '')}

@@ -26,23 +26,28 @@ export function EditBook({ book, books, onSave, onClose }: Close & {
   </Modal>
 }
 
-export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close & {
-  word?: Word, active: string, lib: Library, onSave: (w: Word) => void, prefill: string,
+export type WordPreset = Pick<Word, 'term' | 'part' | 'meaning' | 'phonetic' | 'example' | 'translation'> & {
+  options?: Pick<Word, 'meaning' | 'part'>[],
+}
+export function EditWord({ word, active, lib, onSave, onClose, prefill, preset }: Close & {
+  word?: Word, active: string, lib: Library, onSave: (w: Word) => void, prefill: string, preset?: WordPreset,
 }) {
+  const { options, ...fields } = preset ?? {}
   const [draft, set] = useState<Word>(() => word ?? {
     id: newId(), term: prefill.slice(0, 100), part: '명사', meaning: '', phonetic: '', example: '', translation: '',
     bookId: lib.books.find(b => b.id === active)?.id ?? lib.books[0].id, known: false, starred: active === 'stars', wrong: false,
+    ...fields,
   })
   const exists = lib.words.some(w => w.id !== draft.id && w.bookId === draft.bookId &&
     normalize(w.term) === normalize(draft.term) && normalize(w.meaning) === normalize(draft.meaning))
-  const invalid = !draft.term.trim() || !draft.meaning.trim() || exists
+  const invalid = !draft.term.trim() || !draft.meaning.trim() || exists || !lib.books.some(b => b.id === draft.bookId)
   function field(key: keyof Word) {
     return {
       value: String(draft[key]),
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => set({ ...draft, [key]: e.target.value }),
     }
   }
-  return <Modal title={word ? '단어 수정' : '단어 추가'} onClose={onClose}>
+  return <Modal title={word ? '단어 수정' : preset ? '단어장에 담기' : '단어 추가'} onClose={onClose}>
     <form onSubmit={e => {
       e.preventDefault()
       if (!invalid) onSave({ ...draft, sample: false, term: draft.term.trim(), meaning: draft.meaning.trim(),
@@ -53,7 +58,17 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close 
         <label>영어 단어<input {...field('term')} autoCapitalize="none" data-initial-focus={!draft.term} required maxLength={100} placeholder="예) discover" /></label>
         <label>품사<select {...field('part')}>{parts.map(p => <option key={p}>{p}</option>)}</select></label>
       </div>
-      <label>뜻<input {...field('meaning')} data-initial-focus={!!draft.term} required maxLength={250} placeholder="예) 발견하다" /></label>
+      <label>뜻<input {...field('meaning')} data-initial-focus={!!draft.term && !preset} required maxLength={250} placeholder="예) 발견하다" /></label>
+      {options && options.length > 1 && <label>예문에 맞는 뜻 고르기
+        <select value={options.findIndex(s => s.meaning === draft.meaning && s.part === draft.part)}
+          onChange={e => {
+            const choice = options[Number(e.target.value)]
+            if (choice) set({ ...draft, part: choice.part, meaning: choice.meaning })
+          }}>
+          <option value="-1" disabled>직접 입력한 뜻</option>
+          {options.map((s, i) => <option key={i} value={i}>[{s.part}] {s.meaning}</option>)}
+        </select>
+      </label>}
       {exists && <p className="error">이 단어장에 같은 단어와 뜻이 저장되어 있어요.</p>}
       <label>발음 기호 <small>선택</small><input {...field('phonetic')} maxLength={120} placeholder="예) dɪˈskʌvər" /></label>
       <label>예문 <small>선택</small><textarea {...field('example')} rows={2} maxLength={400} placeholder="영어 예문을 입력하세요" /></label>

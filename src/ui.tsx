@@ -5,7 +5,9 @@ import { colors } from './model'
 
 export const Feedback = createContext({ speed: 1, notify: (_message: string) => {} })
 
-export function Speaker({ text, label }: { text: string, label?: string }) {
+export function Speaker({ text, label, lang = 'en-US', caption }: {
+  text: string, label?: string, lang?: 'en-US' | 'en-GB', caption?: string,
+}) {
   const { speed, notify } = useContext(Feedback)
   const [playing, setPlaying] = useState(false)
   function play() {
@@ -16,7 +18,8 @@ export function Speaker({ text, label }: { text: string, label?: string }) {
     window.speechSynthesis.cancel()
     if (playing) { setPlaying(false); return }
     const speech = new SpeechSynthesisUtterance(text)
-    speech.lang = 'en-US'
+    speech.lang = lang
+    speech.voice = window.speechSynthesis.getVoices().find(v => v.lang.replace('_', '-') === lang) ?? null
     speech.rate = speed
     speech.onstart = () => setPlaying(true)
     speech.onend = () => setPlaying(false)
@@ -26,7 +29,7 @@ export function Speaker({ text, label }: { text: string, label?: string }) {
     }
     window.speechSynthesis.speak(speech)
   }
-  return <button className={'speaker icon ' + (playing ? 'playing' : '')} type="button" aria-label={label ?? text + ' 발음 듣기'} title="발음 듣기" onClick={play}><Volume2 size={17} /></button>
+  return <button className={'speaker icon ' + (playing ? 'playing' : '')} type="button" aria-label={label ?? text + ' 발음 듣기'} title={label ?? '발음 듣기'} onClick={play}><Volume2 size={17} />{caption}</button>
 }
 
 export function BookIcon({ color }: { color: number }) {

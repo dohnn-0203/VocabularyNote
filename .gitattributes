@@ -3,3 +3,4 @@
 *.webp binary
 VocaNote.html -diff linguist-generated=true
 pnpm-lock.yaml linguist-generated=true
+public/dictionary.tsv linguist-vendored=true

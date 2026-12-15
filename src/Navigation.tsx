@@ -1,20 +1,27 @@
 import { useEffect, useRef } from 'react'
-import { BookOpen, ChartNoAxesColumn, ChevronDown, CircleHelp, Ellipsis, FileX2, Layers, Menu as MenuIcon, Pencil, Plus, Search, Settings2, Star, Trash2, X } from 'lucide-react'
+import { BookOpen, BookOpenText, ChartNoAxesColumn, ChevronDown, CircleHelp, Ellipsis, FileX2, Layers, Menu as MenuIcon, Pencil, Plus, Search, Settings2, Star, Trash2, X } from 'lucide-react'
 import type { Book, Library, Word } from './model'
 import { groups, inGroup } from './model'
 import { BookIcon, GoalIcon, Menu } from './ui'
 
+export type Page = 'books' | 'dictionary' | 'history'
 type HeaderProps = {
   account: React.ReactNode, demo: boolean,
-  history: boolean, showPage: (history: boolean) => void, onQuiz: () => void,
+  page: Page, showPage: (page: Page) => void, onQuiz: () => void,
   onMenu: () => void, settings: () => void, name: string, search: string, onSearch: (query: string) => void,
   searching: boolean, setSearching: (visible: boolean) => void,
 }
-export function Header({ account, demo, history, showPage, onQuiz, onMenu, settings, name, search, onSearch, searching, setSearching }: HeaderProps) {
+export function Header({ account, demo, page, showPage, onQuiz, onMenu, settings, name, search, onSearch, searching, setSearching }: HeaderProps) {
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey) return
+      if (page === 'dictionary') {
+        if (e.key === '/' && !(e.target instanceof HTMLInputElement)) {
+          e.preventDefault(); document.getElementById('dictionary-input')?.focus()
+        }
+        return
+      }
       if (e.key === '/' && document.activeElement !== input.current) {
         e.preventDefault(); setSearching(true); input.current?.focus()
       }
@@ -22,28 +29,29 @@ export function Header({ account, demo, history, showPage, onQuiz, onMenu, setti
     }
     document.addEventListener('keydown', keydown)
     return () => document.removeEventListener('keydown', keydown)
-  }, [setSearching, onSearch])
+  }, [setSearching, onSearch, page])
   useEffect(() => { if (searching) input.current?.focus() }, [searching])
   return <header className="site-header">
     <div className={'container topbar' + (searching ? ' searching' : '')}>
       <button className="icon mobile-menu" onClick={onMenu} aria-label="단어장 목록 열기"><MenuIcon /></button>
-      <button className="brand" onClick={() => showPage(false)}><img src="./logo.svg" width="38" height="38" alt="" />VocaNote</button>
+      <button className="brand" onClick={() => showPage('books')}><img src="./logo.svg" width="38" height="38" alt="" />VocaNote</button>
       <nav>
-        <button className={!history ? 'current' : ''} onClick={() => showPage(false)}><BookOpen />내 단어장</button>
+        <button className={page === 'books' ? 'current' : ''} onClick={() => showPage('books')}><BookOpen />내 단어장</button>
+        <button className={page === 'dictionary' ? 'current' : ''} onClick={() => showPage('dictionary')}><BookOpenText />영어사전</button>
         <button onClick={onQuiz}><CircleHelp />퀴즈</button>
-        <button className={history ? 'current' : ''} onClick={() => showPage(true)}><ChartNoAxesColumn />학습 기록</button>
+        <button className={page === 'history' ? 'current' : ''} onClick={() => showPage('history')}><ChartNoAxesColumn />학습 기록</button>
       </nav>
-      <div className="search-field">
+      {page === 'dictionary' ? <div style={{flex: 1}} /> : <><div className="search-field">
         <Search size={20} />
         <input ref={input} aria-label="단어 검색" placeholder="단어 검색" value={search} type="text" inputMode="search"
           onChange={e => onSearch(e.target.value)} />
         {search || searching ? <button className="icon" aria-label="검색 닫기" onClick={() => { onSearch(''); setSearching(false) }}><X size={18} /></button> : <kbd>/</kbd>}
       </div>
-      <button className="icon mobile-search" onClick={() => setSearching(true)} aria-label="단어 검색 열기"><Search size={22} /></button>
+      <button className="icon mobile-search" onClick={() => setSearching(true)} aria-label="단어 검색 열기"><Search size={22} /></button></>}
       <Menu label="프로필 메뉴" buttonClass="profile" className="profile-menu" trigger={<><span className="avatar"><img src="./duck.webp" alt="" /></span><ChevronDown size={16} /></>}>
         <div className="profile-name">{demo ? '로그인 전' : name + '님'}</div>
         {!demo && <button onClick={settings}><Settings2 size={17} />설정 및 백업</button>}
-        {demo && <button onClick={() => showPage(true)}><ChartNoAxesColumn size={17} />학습 기록</button>}
+        {demo && <button onClick={() => showPage('history')}><ChartNoAxesColumn size={17} />학습 기록</button>}
         {account}
       </Menu>
     </div>

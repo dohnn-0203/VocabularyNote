@@ -1,0 +1,139 @@
+import { curated, type Entry, type Sense } from './curated.ts'
+import { normalize } from '../model.ts'
+
+export const clean = (term: string) => normalize(term).replaceAll('’', "'")
+export const isEnglish = (q: string) => q.length <= 100 && /^[a-z]+(?:[ '-][a-z]+)*$/.test(q)
+export const isKorean = (q: string) => /^[가-힣]+(?: [가-힣]+)*$/.test(q)
+const parts = new Map(Object.entries({
+  noun: '명사', verb: '동사', adjective: '형용사', adverb: '부사', pronoun: '대명사',
+  preposition: '전치사', conjunction: '접속사', phrase: '표현', interjection: '표현', idiom: '표현',
+}))
+const partName = (name: string) => parts.get(name) ?? '기타'
+export type Pair = { example: string, translation: string, enId: string, enAuthor: string, koId: string, koAuthor: string }
+export function parseData(text: string) {
+  const [entries, pairs] = text.replaceAll('\r', '').trim().split('\n\n')
+  if (!pairs) throw Error('Missing sentence pairs')
+  const index = new Map<string, string[]>()
+  for (const [word, entry] of curated) index.set(word, [entry.senses.map(x => x.meaning).join(', ')])
+  for (const row of entries.split('\n')) {
+    const [term, meaning, phonetic = '', part = ''] = row.split('\t')
+    if (!index.has(term)) index.set(term, [meaning, phonetic, partName(part)])
+  }
+  const sentences: Pair[] = pairs.split('\n').map(row => {
+    const [example, translation, enId, enAuthor, koId, koAuthor] = row.split('\t')
+    return { example, translation, enId, enAuthor, koId, koAuthor }
+  })
+  return { index, sentences }
+}
+export type Data = ReturnType<typeof parseData>
+let data: Promise<Data> | undefined
+async function readData() {
+  const inline = document.getElementById('offline-dictionary')
+  if (inline?.textContent) return parseData(JSON.parse(inline.textContent))
+  const response = await fetch('./dictionary.tsv', { mode: 'same-origin', credentials: 'omit' })
+  if (!response.ok) throw Error('Dictionary unavailable')
+  return parseData(await response.text())
+}
+export function loadData() {
+  return data ??= readData().catch(error => { data = undefined; throw error })
+}
+
+export function findMatches(data: Data, query: string, limit: number) {
+  const matches: string[] = [], more: string[] = []
+  const korean = isKorean(query)
+  if (!query || (!korean && !/^[a-z '-]+$/.test(query))) return []
+  for (const [word, [meaning]] of data.index) {
+    if (korean) {
+      if (meaning.split(/,\s*/).includes(query)) matches.push(word)
+      else if (more.length < limit && meaning.includes(query)) more.push(word)
+    } else if (word.startsWith(query)) {
+      if (word === query) matches.unshift(word)
+      else matches.push(word)
+    }
+    if (matches.length >= limit) break
+  }
+  if (!korean && data.index.has(query) && !matches.includes(query)) matches.unshift(query)
+  return [...matches, ...more].slice(0, limit)
+}
+
+export function examplesFor(data: Data, word: string) {
+  if (!isEnglish(word)) return []
+  const pattern = new RegExp('(?:^|[^a-z])' + word + '(?:$|[^a-z])', 'i')
+  const matches: Pair[] = []
+  for (const pair of data.sentences) {
+    if (pattern.test(pair.example)) matches.push(pair)
+    if (matches.length === 3) break
+  }
+  return matches
+}
+
+function text(value: unknown, max: number) {
+  return typeof value === 'string' && value.trim().length <= max ? value.trim() : ''
+}
+function array(value: unknown): unknown[] { return Array.isArray(value) ? value : [] }
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? value as Record<string, unknown> : {}
+}
+export type Extra = Entry & { english: Sense[], parts: string[] }
+
+// Walk subsenses too. Translations of common words often only occur on child senses.
+export function parseResponse(value: unknown, word: string): Extra {
+  const result: Extra = { senses: [], english: [], synonyms: [], antonyms: [], phonetic: '', parts: [] }
+  const seen = new Set<string>()
+  function related(target: string[], values: unknown) {
+    for (const item of array(values)) {
+      const term = clean(text(item, 70))
+      if (isEnglish(term) && term !== word && !target.includes(term)) target.push(term)
+    }
+  }
+  function readSense(value: unknown, part: string, depth: number) {
+    const sense = object(value)
+    related(result.synonyms, sense.synonyms)
+    related(result.antonyms, sense.antonyms)
+    const example = array(sense.examples).map(v => text(v, 400)).find(Boolean) ?? ''
+    const definition = text(sense.definition, 250)
+    if (definition) result.english.push({ part, meaning: definition, example, translation: '' })
+    for (const item of array(sense.translations)) {
+      const translation = object(item)
+      const meaning = text(translation.word, 250)
+      if (object(translation.language).code !== 'ko' || !/[가-힣]/.test(meaning) || seen.has(meaning)) continue
+      result.senses.push({ part, meaning, example, translation: '' })
+      seen.add(meaning)
+    }
+    if (depth < 6) for (const sub of array(sense.subsenses)) readSense(sub, part, depth + 1)
+  }
+  for (const row of array(object(value).entries)) {
+    const item = object(row)
+    const part = partName(text(item.partOfSpeech, 24))
+    if (!result.parts.includes(part)) result.parts.push(part)
+    for (const pronunciation of array(item.pronunciations)) {
+      const p = object(pronunciation)
+      if (!result.phonetic && p.type === 'ipa') result.phonetic = text(p.text, 120).replace(/^\/|\/$|^\[|\]$/g, '')
+    }
+    related(result.synonyms, item.synonyms)
+    related(result.antonyms, item.antonyms)
+    for (const sense of array(item.senses)) readSense(sense, part, 0)
+  }
+  return result
+}
+
+export function combine(term: string, data?: Data, extra?: Extra): Entry {
+  const local = curated.get(term)
+  const [meaning, ipa, part] = data?.index.get(term) ?? []
+  const senses = [...(local?.senses ?? [])]
+  if (!local && meaning) {
+    const online = extra?.senses.find(s => s.meaning === meaning)
+    const inferred = extra?.parts.length === 1 ? extra.parts[0] : '기타'
+    senses.push(online ?? { meaning, part: part === '기타' ? inferred : part, example: '', translation: '' })
+  }
+  const known = new Set(senses.flatMap(s => s.meaning.split(/,\s*/)))
+  for (const sense of extra?.senses ?? []) {
+    if (!known.has(sense.meaning)) senses.push(sense)
+  }
+  const related = (field: 'synonyms' | 'antonyms') =>
+    [...new Set([...(local?.[field] ?? []), ...(extra?.[field] ?? [])])].slice(0, 10)
+  return {
+    senses, phonetic: local?.phonetic || extra?.phonetic || ipa || '',
+    synonyms: related('synonyms'), antonyms: related('antonyms'),
+  }
+}

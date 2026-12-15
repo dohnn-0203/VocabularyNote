@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { ArrowDownWideNarrow, BookOpen, Check, ChevronDown, EllipsisVertical, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SearchX, Star, Trash2 } from 'lucide-react'
+import { ArrowDownWideNarrow, BookOpen, BookOpenText, Check, ChevronDown, EllipsisVertical, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SearchX, Star, Trash2 } from 'lucide-react'
 import { parts, sortNames } from './model'
 import type { Word, Filter, Sort } from './model'
 import { CheckButton, Menu, Speaker } from './ui'
 
 type WordActions = {
+  onLookup: (term: string) => void,
   onEdit: (word?: Word) => void, onCheck: (w: Word) => void, onStar: (w: Word) => void, onDelete: (w: Word) => void,
 }
 type Props = WordActions & {
@@ -17,7 +18,7 @@ export function Meaning({ word }: { word: Word }) {
   return <span className="definition"><span className={'part part-' + parts.indexOf(word.part)}>{word.part}</span>{word.meaning}</span>
 }
 
-export function Example({ word }: { word: Word }) {
+export function Example({ word }: { word: Pick<Word, 'term' | 'example'> }) {
   const start = word.example.toLowerCase().indexOf(word.term.toLowerCase())
   const end = start + word.term.length
   return <span lang="en" className="example">{start === -1 ? word.example : <>
@@ -25,7 +26,7 @@ export function Example({ word }: { word: Word }) {
   </>}</span>
 }
 
-function WordRow({ word: w, hide, onEdit, onCheck, onStar, onDelete }: WordActions & { word: Word, hide: boolean }) {
+function WordRow({ word: w, hide, onEdit, onLookup, onCheck, onStar, onDelete }: WordActions & { word: Word, hide: boolean }) {
   const [open, setOpen] = useState(false)
   const [reveal, setReveal] = useState(false)
   const title = w.starred ? '즐겨찾기 해제' : '즐겨찾기 추가'
@@ -51,6 +52,7 @@ function WordRow({ word: w, hide, onEdit, onCheck, onStar, onDelete }: WordActio
     <div className="word-actions">
       <CheckButton known={w.known} term={w.term} toggle={() => onCheck(w)} />
       <Menu label={w.term + ' 더보기'} trigger={<EllipsisVertical size={21} />}>
+        <button onClick={() => onLookup(w.term)}><BookOpenText size={16} />사전에서 찾기</button>
         <button onClick={() => onEdit(w)}><Pencil size={16} />단어 수정</button>
         <button className="red" onClick={() => onDelete(w)}><Trash2 size={16} />단어 삭제</button>
       </Menu>
@@ -95,10 +97,11 @@ export function WordList(props: Props) {
         </div>
       </div>
       {words.length ? <ul className="words">{words.map(word =>
-        <WordRow key={word.id + String(hide)} word={word} hide={hide} onEdit={props.onEdit} onCheck={props.onCheck}
+        <WordRow key={word.id + String(hide)} word={word} hide={hide} onLookup={props.onLookup} onEdit={props.onEdit} onCheck={props.onCheck}
           onStar={props.onStar} onDelete={props.onDelete} />)}</ul> :
         <div className="empty">
           {searching ? <SearchX size={34} /> : <BookOpen size={34} />}<p>{empty}</p>
+          {searching && !total && <button className="text-link" onClick={() => props.onLookup('')}>영어사전에서 찾기</button>}
           {total ? <button className="text-link" onClick={() => props.onFilter('전체')}>전체 보기</button>
             : (searching || !['stars', 'wrong'].includes(group)) && <button className="text-link" onClick={() => props.onEdit()}>단어 추가</button>}
         </div>}

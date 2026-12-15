@@ -9,6 +9,7 @@ const notices = [
   ['React DOM', 'node_modules/react-dom/LICENSE'],
   ['Lucide', 'node_modules/lucide-react/LICENSE'],
   ['Pretendard', 'design/Pretendard-LICENSE.txt'],
+  ['VocaNote Dictionary', 'public/dictionary-notices.txt'],
 ].map(([name, file]) => name + '\n' + read(file)).join('\n\n')
 writeFileSync('dist/THIRD-PARTY-NOTICES.txt', notices)
 
@@ -26,7 +27,9 @@ const selfContained = read(join('dist', scriptTag[1]))
 const result = html
   .replace('./logo.svg', data('dist/logo.svg', 'image/svg+xml'))
   .replace(styleTag[0], () => '<style>' + css + '</style>')
-  .replace(scriptTag[0], () => '<script type="module">' + selfContained + '</script>')
+  .replace(scriptTag[0], () => '<script type="application/json" id="offline-dictionary">' +
+    JSON.stringify(read('public/dictionary.tsv')).replaceAll('<', '\\u003c') + '</script>' +
+    '<script type="module">' + selfContained + '</script>')
   .replace('</body>', () => '<!--\n' + notices.replaceAll('-->', '-- >') + '\n-->\n</body>')
 writeFileSync('VocaNote.html', result)
 console.log('Created VocaNote.html')
