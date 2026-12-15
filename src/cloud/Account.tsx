@@ -1,9 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { CloudCheck, CloudOff, CloudUpload, Download, LogIn, LogOut, Mail, RefreshCw } from 'lucide-react'
-import { Confirm, Modal } from '../ui'
+import { CloudCheck, CloudOff, CloudUpload, Download, LogIn, LogOut, ShieldCheck, UserRoundPlus, RefreshCw } from 'lucide-react'
+import { Confirm } from '../ui'
+import { Login } from './Login'
+import { MembershipError, type OpenLogin, type Intent } from './members'
 import { downloadLibrary } from '../Editors'
-import { consumeCallback, emailLogin, googleRedirect, loginMessage, signOut } from './auth'
-import { callback, canConnect, LocalSetupError, onPages } from './connection'
+import { consumeCallback, signOut } from './auth'
+import { canConnect } from './connection'
 import type { Session } from './auth'
 import type { Phase } from './sync'
 
@@ -20,82 +22,78 @@ const labels: Record<Phase, string> = {
   full: '동기화 용량을 초과했어요', invalid: '단어장을 확인할 수 없어요',
 }
 
-function Login({ error, onClose, history }: {
-  error: string, onClose: () => void, history: boolean
-}) {
-  const [message, setMessage] = useState(error)
-  const [leaving, setLeaving] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const embedded = onPages && /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(navigator.userAgent)
-  useEffect(() => {
-    // The browser may restore this dialog from its back/forward cache.
-    function ready() { setLeaving(false) }
-    window.addEventListener('pageshow', ready)
-    return () => window.removeEventListener('pageshow', ready)
-  }, [])
-  async function signIn(redirect: () => Promise<void>) {
-    if (leaving) return
-    setLeaving(true)
-    setMessage('')
-    try { await redirect() }
-    catch (error) {
-      setMessage(error instanceof LocalSetupError ? loginMessage(error) : '브라우저에서 세션 저장을 허용한 뒤 다시 시도해 주세요.')
-      setLeaving(false)
-    }
-  }
-  return <Modal title={history ? '학습 기록 로그인' : '내 단어장 로그인'} className="compact login" onClose={onClose}>
-    <img src="./duck.webp" alt="" width={148} />
-    <p>{history ? '로그인하면 학습 기록과 달성한 목표를 확인할 수 있어요.' : '로그인하면 내 단어장이 자동으로 동기화돼요.'}</p>
-    {embedded && <div className="open-browser">
-      앱 안에서는 Google 로그인이 차단될 수 있어요. 이 주소를 Chrome이나 Safari에서 열어 주세요.
-      <button className="text-link" onClick={async () => {
-        try { await navigator.clipboard.writeText(callback); setCopied(true) }
-        catch { setMessage('vocanote.pages.dev 주소를 길게 눌러 복사해 주세요.') }
-      }}>{copied ? '주소를 복사했어요' : 'vocanote.pages.dev 주소 복사'}</button>
-    </div>}
-    <button className="btn full primary redirect-google" disabled={leaving} onClick={() => signIn(googleRedirect)}>
-      Google 계정으로 계속하기
-    </button>
-    <button className="btn full" disabled={leaving} onClick={() => signIn(emailLogin)}>
-      <Mail size={18} />이메일과 비밀번호로 로그인
-    </button>
-    {message && <p role="alert" className="error">{message}</p>}
-    <p className="hint">처음 등록한 소유자 계정을 선택해 주세요. 로그인 전에 추가한 단어는 개인 단어장으로 옮겨지지 않아요.</p>
-  </Modal>
+async function endSession(session: Session) {
+  // Finish a pending auto-save before invalidating the credential it needs.
+  const { sync } = session
+  if (sync.snapshot().phase === 'saving') await sync.run()
+  if (sync.snapshot().phase === 'pending') await sync.run()
+  try { await session.member?.logout() }
+  catch { /* End the local session even when the network is unavailable. */ }
+  await signOut(session.provider)
 }
 
-export function Notebook({ Workspace }: { Workspace: React.ComponentType<{ session?: Session, onLogin: () => void }> }) {
+export function Notebook({ Workspace }: { Workspace: React.ComponentType<{ session?: Session, onLogin: OpenLogin }> }) {
   const [session, setSession] = useState<Session>()
   const [pending, setPending] = useState(loginAttempt)
-  const [login, setLogin] = useState(false)
-  const [error, setError] = useState('')
+  const [login, setLogin] = useState<Intent>()
+  const [error, setError] = useState<unknown>()
   const hash = useSyncExternalStore(subscribePage, pageHash)
   const needsLogin = !session && (hash === '#books' || hash === '#history')
   function closeLogin() {
-    setLogin(false); setError(''); setPending(undefined)
+    setLogin(undefined); setError(undefined); setPending(undefined)
     if (needsLogin) location.replace('#dictionary')
   }
   useEffect(() => {
     if (!pending) return
     let active = true
     pending.then(next => {
-      if (active) { setSession(next); setLogin(false); setPending(undefined) }
+      if (active) { setSession(next); setLogin(undefined); setPending(undefined) }
     }, failure => {
-      if (active) { setError(loginMessage(failure)); setPending(undefined); setLogin(true) }
+      if (active) { setError(failure); setPending(undefined); setLogin('login') }
     })
     return () => { active = false }
   }, [pending])
+  useEffect(() => {
+    const member = session?.member
+    if (!member) return
+    function revoke() {
+      setSession(undefined)
+      setLogin('login')
+      setError(new MembershipError('revoked'))
+      location.replace('#dictionary')
+    }
+    if (member.revoked.aborted) { revoke(); return }
+    const check = () => { if (!document.hidden) void member.check() }
+    member.revoked.addEventListener('abort',revoke)
+    const timer = setInterval(check, 30000)
+    window.addEventListener('focus',check)
+    document.addEventListener('visibilitychange',check)
+    return () => {
+      clearInterval(timer)
+      member.revoked.removeEventListener('abort',revoke)
+      window.removeEventListener('focus',check)
+      document.removeEventListener('visibilitychange',check)
+    }
+  }, [session])
   if (pending) return <main className="connection"><img src="./duck.webp" alt="" width={150} />
     <h1>단어장을 불러오고 있어요</h1><button className="text-link" onClick={closeLogin}>돌아가기</button></main>
   return <>
-    <Workspace key={session ? 'owner' : 'visitor'} session={session} onLogin={() => { setError(''); setLogin(true) }} />
-    {canConnect && (login || needsLogin) && <Login error={error} history={hash === '#history'} onClose={closeLogin} />}
+    <Workspace key={session ? 'signed-in' : 'visitor'} session={session} onLogin={(intent = 'login') => { setError(undefined); setLogin(intent) }} />
+    {canConnect && !session && (login || needsLogin) && <Login initial={login ?? 'login'} failure={error}
+      onSession={next => { setSession(next); setLogin(undefined); setError(undefined) }}
+      history={hash === '#history'} onClose={closeLogin} />}
   </>
 }
 
-export function ProfileAccount({ session, onLogin }: { session?: Session, onLogin: () => void }) {
-  if (session) return <button onClick={() => signOut(session.provider)}><LogOut size={17} />로그아웃</button>
-  return canConnect && <button onClick={onLogin}><LogIn size={17} />소유자 로그인</button>
+export function ProfileAccount({ session, onLogin, onAdmin }: { session?: Session, onLogin: OpenLogin, onAdmin: () => void }) {
+  if (session) return <>
+    {session.admin && <button onClick={onAdmin}><ShieldCheck size={17} />어드민</button>}
+    <button onClick={() => endSession(session)}><LogOut size={17} />로그아웃</button>
+  </>
+  return canConnect && <>
+    <button onClick={() => onLogin()}><LogIn size={17} />로그인</button>
+    <button onClick={() => onLogin('signup')}><UserRoundPlus size={17} />회원가입</button>
+  </>
 }
 
 function CloudBar({ session, phase, dirty }: { session: Session, phase: Phase, dirty: boolean }) {
@@ -121,7 +119,7 @@ function CloudBar({ session, phase, dirty }: { session: Session, phase: Phase, d
     }
     const interval = setInterval(poll, 60000)
     const expiry = setTimeout(() => {
-      if (!sync.snapshot().dirty) signOut(session.provider)
+      if (!sync.snapshot().dirty) endSession(session)
       else void sync.run()
     }, Math.max(session.expires - Date.now(), 0) + 1000)
     window.addEventListener('focus', poll)
@@ -150,7 +148,7 @@ function CloudBar({ session, phase, dirty }: { session: Session, phase: Phase, d
     {phase === 'conflict' ? <>
       <button onClick={() => setChoice('use-cloud')} disabled={busy}>서버 내용 불러오기</button>
       <button onClick={() => setChoice('use-device')} disabled={busy}>이 기기 내용 올리기</button>
-    </> : phase === 'expired' ? <button onClick={() => signOut(session.provider)}>로그아웃</button>
+    </> : phase === 'expired' ? <button onClick={() => endSession(session)}>로그아웃</button>
       : <button disabled={busy || phase === 'saving'} onClick={() => run()}><RefreshCw size={14} />지금 동기화</button>}
     {!ok && dirty && <p>변경 내용이 이 탭에만 있어요. 나가기 전에 백업을 저장해 주세요.</p>}
     {choice && <Confirm title="한쪽 단어장으로 교체할까요?" message={choice === 'use-cloud' ?
@@ -160,10 +158,13 @@ function CloudBar({ session, phase, dirty }: { session: Session, phase: Phase, d
   </div>
 }
 
-export function AccountBar({ session, onLogin }: { session?: Session, onLogin: () => void }) {
+export function AccountBar({ session, onLogin }: { session?: Session, onLogin: OpenLogin }) {
   if (!canConnect) return null
   if (session) return <CloudBar session={session} {...session.sync.snapshot()} />
   return <div className="cloud-bar demo"><span>로그인 전에는 변경 사항이 저장되지 않아요.</span>
-    <button onClick={onLogin}><LogIn size={16} />로그인</button>
+    <div className="auth-links">
+      <button onClick={() => onLogin()}><LogIn size={16} />로그인</button>
+      <button onClick={() => onLogin('signup')}>회원가입</button>
+    </div>
   </div>
 }

@@ -21,14 +21,19 @@ test('same-tab Google sign-in clears the fragment, rejects mismatches and restor
     if (url === '/signin.json') return Response.json({
       region:'us-east-1',apiId:'example123',emailClient:'demoapp12345',googleClient:'123-example.apps.googleusercontent.com',
     })
+    if (url.endsWith('/members/google')) {
+      assert.equal(opts.method,'POST')
+      if (JSON.parse(opts.body).intent === 'signup') return Response.json({state:'pending'})
+      return Response.json({state:'admin'})
+    }
     assert.ok(url.endsWith('/library/google'))
     assert.equal(opts.method,'GET')
     reads++
     return Response.json({revision:null,library:null})
   })
-  for (const scenario of ['state','nonce','cancel','valid','books']) {
+  for (const scenario of ['state','nonce','cancel','signup','valid','books']) {
     location.hash = scenario === 'books' ? '#books' : '#history'
-    await googleRedirect()
+    await googleRedirect(scenario === 'signup' ? 'signup' : 'login')
     assert.equal(target.origin,'https://accounts.google.com')
     const args = target.searchParams
     assert.equal(args.get('redirect_uri'),site)
@@ -45,12 +50,14 @@ test('same-tab Google sign-in clears the fragment, rejects mismatches and restor
     assert.equal(location.href,site)
     assert.equal(storage.size,0)
     if (scenario === 'valid' || scenario === 'books') {
-      assert.equal((await pending).provider,'google')
+      const session = await pending
+      assert.equal(session.provider,'google')
+      assert.ok(session.admin)
       assert.equal(location.hash,scenario === 'books' ? '' : '#history')
       location.hash = fragment
       await assert.rejects(consumeCallback())
     } else {
-      await assert.rejects(pending)
+      await assert.rejects(pending, scenario === 'signup' ? {message:'pending'} : undefined)
       assert.equal(reads,0)
     }
   }

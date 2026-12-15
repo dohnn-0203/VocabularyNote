@@ -50,6 +50,7 @@ test('an edit during an in-flight save is retained and uses the next revision', 
   }, emptyLibrary(), null)
   sync.change(prev => ({ ...prev, goal: 30 }))
   const first = sync.run()
+  assert.equal(sync.run(), first, 'logout can wait for the save already in progress')
   sync.change(prev => ({ ...prev, goal: 40 }))
   await first
   assert.equal(sync.snapshot().phase, 'pending')

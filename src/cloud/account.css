@@ -9,10 +9,48 @@
 .login p { text-align: center; margin: 15px 0 22px; font-weight: 590; word-break: keep-all }
 .login p.hint { margin: 16px auto 0; font-size: 13px; max-width: 310px }
 .login p.error { margin-bottom: 6px }
-.login .redirect-google, .login .open-browser { margin-bottom: 10px }
+.login .open-browser { margin-bottom: 10px }
 .login .open-browser { text-align: center; padding: 12px; border-radius: 12px; background: #f3f1ff; font-size: 14px; word-break: keep-all }
 .login .open-browser button { display: block; margin: 4px auto 0; min-height: 36px; user-select: text }
-.login .btn.full { font-size: 15px; min-height: 44px }
+.modal.login .btn.full { font-size: 15px; min-height: 45px; margin-top: 8px }
+.auth-links, .auth-switch, .manager-heading, .member-identity, .member-actions, .manager-success { display: flex; align-items: center; gap: 9px }
+.auth-links button + button::before { content: ''; height: 12px; width: 1px; background: #d4d5e1; margin-right: 4px }
+.auth-switch { justify-content: center; color: #656d86; margin-top: 17px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 14px }
+.login .text-link { min-height: 36px; font-size: 14px }
+.login .legacy-signin { display: flex; margin: 9px auto 0; color: #59607b }
+.login .auth-back { margin: -10px 0 12px }
+.identity-form .entry-rule { display: block; color: #69718c; line-height: 1.5; margin-top: 6px; font-size: 12px; font-weight: 480 }
+.secret-input { position: relative; display: block }
+.modal form .secret-input input:is([type=text], [type=password]) { padding-right: 46px }
+.secret-input button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%) }
+.application-sent { text-align: center }
+.application-sent > span, .member-avatar { display: inline-grid; place-items: center; border-radius: 50%; color: var(--accent); background: var(--tint) }
+.application-sent > span { width: 56px; height: 56px; margin: 0 0 15px }
+.application-sent .text-link { margin-top: 9px }
+.modal.member-manager { width: min(590px, 100% - 28px) }
+.manager-heading { color: var(--accent); margin-bottom: 14px }
+.manager-heading h3 { font-size: 17px; color: var(--ink) }
+.manager-heading button { margin-left: auto }
+.member-filter { display: flex; padding: 4px; border-radius: 13px; background: #f3f4f9; margin-bottom: 16px }
+.member-filter button { flex: 1; color: #616981; min-height: 40px; font-weight: 620; font-size: 15px; border-radius: 10px }
+.member-filter button[aria-pressed=true] { color: var(--accent); background: white; box-shadow: 0 2px 5px #29254814 }
+.member-filter b { font-size: 13px; padding: 2px 6px; background: var(--tint); border-radius: 12px }
+.member-rows li { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap }
+.member-avatar { width: 36px; height: 36px; flex-shrink: 0 }
+.member-identity { min-width: 0; flex: 1 1 190px; overflow-wrap: anywhere; font-size: 15px }
+.member-identity small { display: block; color: #676f86; margin-top: 4px; font-size: 13px }
+.member-actions { margin-left: auto }
+.member-actions .btn { padding-inline: 14px; font-size: 14px; min-height: 38px }
+.member-actions .remove-member { color: #c73950; border-color: #f8d1d9 }
+.manager-empty { display: grid; justify-items: center; gap: 12px; color: #707895; padding: 42px 0; font-size: 15px }
+.manager-success { color: #237059; font-size: 14px }
+.member-manager .hint { margin-top: 16px; font-size: 13px }
+@media (max-width: 520px) {
+  .auth-links { gap: 7px }
+  .cloud-bar.demo .auth-links button { min-height: 40px; font-size: 13px }
+  .member-actions .btn { min-height: 42px }
+  .member-manager .modal-body { padding: 21px 18px }
+}
 .connection { min-height: 75vh; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px }
 .connection img { margin: 0 }
 .connection h1 { font-size: 22px }

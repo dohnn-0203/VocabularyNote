@@ -63,12 +63,12 @@ export function Modal({ title, onClose, children, className = '' }: ModalProps) 
   </dialog>
 }
 
-export function Confirm({ title, message, accept, onClose, onAccept }: {
-  title: string, message: string, accept: string, onClose: () => void, onAccept: () => void
+export function Confirm({ title, message, accept, danger = true, onClose, onAccept }: {
+  title: string, message: string, accept: string, danger?: boolean, onClose: () => void, onAccept: () => void
 }) {
   return <Modal title={title} onClose={onClose} className="compact">
     <p className="explain">{message}</p>
-    <div className="actions"><button className="btn" onClick={onClose}>취소</button><button className="btn danger" onClick={onAccept}>{accept}</button></div>
+    <div className="actions"><button className="btn" onClick={onClose}>취소</button><button className={danger ? 'btn danger' : 'btn primary'} onClick={onAccept}>{accept}</button></div>
   </Modal>
 }
 

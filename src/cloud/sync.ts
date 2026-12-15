@@ -3,7 +3,7 @@ import type { Library } from '../model.ts'
 
 export type Version = string | null
 export type Remote = { revision: Version, library: Library | null }
-export type Provider = 'email' | 'google'
+export type Provider = 'email' | 'google' | 'password'
 export type Phase = 'saved' | 'pending' | 'saving' | 'offline' | 'conflict' | 'expired' | 'full' | 'invalid'
 type Snapshot = { library: Library, dirty: boolean, phase: Phase }
 export interface StorageApi {
@@ -16,7 +16,7 @@ export class ApiError extends Error {
 }
 const isVersion = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 
-export function connect(url: string, token: string): StorageApi {
+export function connect(url: string, token: string, onRevoke?: () => void): StorageApi {
   async function request(method: 'GET' | 'PUT', revision?: Version, library?: Library) {
     const headers: Record<string, string> = { Authorization: 'Bearer ' + token }
     if (method === 'GET' && revision) headers['If-None-Match'] = '"' + revision + '"'
@@ -26,6 +26,7 @@ export function connect(url: string, token: string): StorageApi {
       signal: AbortSignal.timeout(18000),
       body: method === 'PUT' ? JSON.stringify({ revision, library }) : undefined,
     })
+    if (response.status === 401 || response.status === 403) onRevoke?.()
     if (!response.ok) throw new ApiError(response.status)
     return response.status === 204 ? undefined : await response.json()
   }
@@ -51,7 +52,7 @@ export class LibrarySync {
   private api: StorageApi
   private revision: Version
   private view: Snapshot
-  private busy = false
+  private running?: Promise<void>
   private listeners = new Set<() => void>()
   constructor(api: StorageApi, library: Library, revision: Version) {
     this.api = api
@@ -78,9 +79,13 @@ export class LibrarySync {
     this.publish({ phase: status === 409 ? 'conflict' : status === 401 || status === 403 ? 'expired'
       : status === 413 ? 'full' : status === 400 || status === 422 ? 'invalid' : 'offline' })
   }
-  async run(resolve?: 'use-cloud' | 'use-device') {
-    if (this.busy || this.view.phase === 'expired' || (this.view.phase === 'conflict' && !resolve)) return
-    this.busy = true
+  run(resolve?: 'use-cloud' | 'use-device'): Promise<void> {
+    if (this.running) return this.running
+    if (this.view.phase === 'expired' || (this.view.phase === 'conflict' && !resolve)) return Promise.resolve()
+    this.running = this.transfer(resolve).finally(() => { this.running = undefined })
+    return this.running
+  }
+  private async transfer(resolve?: 'use-cloud' | 'use-device') {
     const initial = this.view.library
     try {
       if (!this.view.dirty || resolve) {
@@ -105,6 +110,5 @@ export class LibrarySync {
       const dirty = submitted !== this.view.library
       this.publish({ dirty, phase: dirty ? 'pending' : 'saved' })
     } catch (error) { this.fail(error) }
-    finally { this.busy = false }
   }
 }

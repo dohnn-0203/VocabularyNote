@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AccountBar, ProfileAccount } from './cloud/Account'
+import { AdminPanel } from './cloud/AdminPanel'
+import type { OpenLogin } from './cloud/members'
 import { canConnect } from './cloud/connection'
 import type { Session as CloudSession } from './cloud/auth'
 import { createPortal } from 'react-dom'
@@ -17,7 +19,7 @@ import { History } from './History'
 import { version } from '../package.json'
 
 type Dialog =
-  | { type: 'drawer' | 'settings' | 'goal' | 'quiz' }
+  | { type: 'drawer' | 'settings' | 'goal' | 'quiz' | 'admin' }
   | { type: 'editWord', word?: Word, preset?: WordPreset }
   | { type: 'editBook', book?: Book }
   | { type: 'deleteBook', book: Book }
@@ -56,7 +58,7 @@ const idleSubscribe = () => () => {}
 const emptySnapshot = () => undefined
 const currentPage = (): Page => location.hash === '#dictionary' ? 'dictionary' : location.hash === '#history' ? 'history' : 'books'
 
-export function App({ session, onLogin }: { session?: CloudSession, onLogin: () => void }) {
+export function App({ session, onLogin }: { session?: CloudSession, onLogin: OpenLogin }) {
   const [start] = useState(() => initial(session))
   const [local, setLocal] = useState(start.lib)
   const cloud = useSyncExternalStore(session?.sync.subscribe ?? idleSubscribe, session?.sync.snapshot ?? emptySnapshot)
@@ -211,7 +213,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
   const sidebar = <Sidebar lib={lib} group={query || page !== 'books' ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
     createBook={() => guest ? showPage('books') : setDialog({ type: 'editBook' })} editGoal={openGoal} />
   return <Feedback.Provider value={{ speed: lib.speed, notify }}>
-    <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={guest} name={lib.name} page={page} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
+    <Header account={<ProfileAccount session={session} onLogin={onLogin} onAdmin={() => setDialog({type:'admin'})} />} demo={guest} name={lib.name} page={page} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
       onMenu={() => setDialog({ type: 'drawer' })} settings={settings} search={search} onSearch={handleSearch}
       searching={searching} setSearching={setSearching} />
     {(blocked || error) && <div className="save-warning" role="alert">
@@ -222,7 +224,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
       {sidebar}
       <main>
         <AccountBar session={session} onLogin={onLogin} />
-        {page === 'dictionary' ? <Dictionary term={lookup} onTerm={setLookup} lib={lib} temporary={guest}
+        {page === 'dictionary' ? <Dictionary term={lookup} onTerm={setLookup} lib={lib} temporary={guest || !!session?.member}
           onAdd={preset => setDialog({ type: 'editWord', preset })} onBook={choose} />
         : page === 'history' ? <History lib={lib} editGoal={openGoal} /> : <>
           <Hero book={book} title={title} total={selected.length} learned={learned} words={visible}
@@ -241,6 +243,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     </div>
     <footer className="site-version">VocaNote v{version}</footer>
     <BackToTop />
+    {dialog?.type === 'admin' && session?.admin && <AdminPanel access={session.admin} onClose={close} />}
     {dialog?.type === 'drawer' && <Modal title="단어장 목록" onClose={close} className="drawer">{sidebar}</Modal>}
     {dialog?.type === 'settings' && <Settings cloud={!!session} lib={lib} onSave={replaceLibrary} onClose={close} />}
     {dialog?.type === 'goal' && <GoalDialog goal={lib.goal} onSave={goal => { setLib({ ...lib, goal }); close() }} onClose={close} />}

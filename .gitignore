@@ -22,6 +22,11 @@ qa/
 !.env.example
 VocaNote-*.json
 .aws/
+*.sqlite*
+*.db
+*.db-*
+owner.txt
+VocaNote-private/
 **/.aws/
 infra/
 aws/
