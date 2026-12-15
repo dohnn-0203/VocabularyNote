@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleLibrary } from '../src/sample.ts'
-import { filterWords, localDate, parseLibrary, questionsFor, record, removeSamples, selectWords } from '../src/model.ts'
+import { filterWords, localDate, parseLibrary, questionsFor, record, removeBook, removeSamples, selectWords } from '../src/model.ts'
 
 test('sample data is complete and survives a JSON round trip', () => {
   const lib = sampleLibrary()
@@ -57,6 +57,33 @@ test('a wrong answer is saved until a correct quiz response and daily study coun
   next = record(next, id, true, 'check', '2026-12-16')
   assert.equal(Object.keys(next.days).length, 2)
   assert.equal(localDate(new Date(2026, 0, 1, 0, 1)), '2026-01-01')
+})
+
+test('deleting a book removes only its own words and preserves other books and study totals', () => {
+  const lib = sampleLibrary()
+  const target = lib.books[1].id
+  const first = lib.words.find(w => w.bookId === target)
+  const before = record(lib, first.id, false, 'quiz', '2026-12-15')
+  const after = removeBook(before, target)
+  assert.deepEqual(after.books, before.books.filter(b => b.id !== target))
+  assert.deepEqual(after.words, before.words.filter(w => w.bookId !== target))
+  assert.equal(after.words.length, 80)
+  assert.equal(before.words.length, 100)
+  assert.deepEqual(after.days, before.days)
+  assert.deepEqual(parseLibrary(JSON.stringify(after)), after)
+  assert.equal(removeBook(after, target), after)
+  assert.equal(removeBook(after, 'all'), after)
+})
+
+test('added books can be removed and the last deletion leaves a usable empty book', () => {
+  const lib = removeSamples(sampleLibrary())
+  const withExtra = { ...lib, books: [...lib.books, { id: 'added', name: '추가', color: 2 }] }
+  assert.deepEqual(removeBook(withExtra, 'added'), lib)
+  const next = removeBook(lib, lib.books[0].id)
+  assert.equal(next.books.length, 1)
+  assert.notEqual(next.books[0].id, lib.books[0].id)
+  assert.equal(next.books[0].name, '내 단어장')
+  assert.deepEqual(parseLibrary(JSON.stringify(next)), next)
 })
 
 test('removing examples keeps edited entries and leaves a usable notebook', () => {

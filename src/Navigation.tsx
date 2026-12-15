@@ -50,20 +50,29 @@ export function Header({ account, demo, history, showPage, onQuiz, onMenu, setti
   </header>
 }
 
-export function Sidebar({ lib, group, choose, createBook, editGoal, count }: {
-  lib: Library, group: string, choose: (id: string) => void, createBook: () => void, editGoal: () => void, count: number,
+export function Sidebar({ lib, group, choose, createBook, requestDelete, editGoal, count }: {
+  lib: Library, group: string, choose: (id: string) => void, createBook: () => void,
+  requestDelete: (book: Book) => void, editGoal: () => void, count: number,
 }) {
   const icons = [<Layers />, <Star />, <FileX2 />]
   function item(id: string, label: string, icon: React.ReactNode) {
     return <button key={id} className={'nav-item nav-' + id} aria-current={id === group ? 'page' : undefined} onClick={() => choose(id)}>
-      {icon}<span>{label}</span><small>{lib.words.filter(w => inGroup(w, id)).length}</small>
+      {icon}<span title={label}>{label}</span><small>{lib.words.filter(w => inGroup(w, id)).length}</small>
     </button>
   }
   return <aside>
     <section className="panel library">
       <div className="collections">{Object.entries(groups).map(([id, name], i) => item(id, name, icons[i]))}</div>
       <div className="books-header"><h2>내 단어장</h2><button className="icon" title="새 단어장" aria-label="새 단어장" onClick={createBook}><Plus size={20} /></button></div>
-      <div className="notebooks">{lib.books.map(b => item(b.id, b.name, <BookIcon color={b.color} />))}</div>
+      <div className="notebooks">{lib.books.map(b =>
+        <div key={b.id} className="notebook-row">
+          {item(b.id, b.name, <BookIcon color={b.color} />)}
+          <button type="button" className="icon delete-book" title="단어장 삭제"
+            aria-label={`‘${b.name}’ 삭제`} aria-haspopup="dialog" onClick={() => requestDelete(b)}>
+            <Trash2 size={16} aria-hidden />
+          </button>
+        </div>
+      )}</div>
     </section>
     <section className="panel goal">
       <div className="goal-top"><h2>오늘의 목표</h2><button className="icon" aria-label="하루 목표 설정" title="하루 목표 설정" onClick={editGoal}><Pencil size={16} /></button></div>

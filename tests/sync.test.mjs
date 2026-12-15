@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LibrarySync, ApiError, connect } from '../src/cloud/sync.ts'
 import { sampleLibrary } from '../src/sample.ts'
-import { removeSamples } from '../src/model.ts'
+import { removeBook, removeSamples } from '../src/model.ts'
 
 const emptyBook = () => removeSamples(sampleLibrary())
 const revision = 'a'.repeat(64)
@@ -21,6 +21,24 @@ test('a first login does not upload the visitor library', async () => {
   await sync.run()
   assert.equal(writes, 1)
   assert.equal(sync.snapshot().dirty, false)
+})
+
+test('the saved snapshot propagates a book deletion to another signed-in tab', async () => {
+  const library = sampleLibrary()
+  let saved
+  const api = {
+    save: async (base, next) => { assert.equal(base, revision); saved = next; return updated },
+    fetchLibrary: async () => ({ library: saved, revision: updated }),
+  }
+  const editor = new LibrarySync(api, library, revision)
+  const reader = new LibrarySync(api, library, revision)
+  const bookId = library.books[1].id
+  editor.change(previous => removeBook(previous, bookId))
+  await editor.run()
+  await reader.run()
+  assert.equal(reader.snapshot().library.books.length, 4)
+  assert.ok(reader.snapshot().library.words.every(word => word.bookId !== bookId))
+  assert.deepEqual(reader.snapshot().library, editor.snapshot().library)
 })
 
 test('an edit during an in-flight save is retained and uses the next revision', async () => {

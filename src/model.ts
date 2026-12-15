@@ -18,10 +18,20 @@ export type Library = {
 export type Question = { word: Word, choices: string[] }
 export const key = 'vocanote.library.v1'
 
+function ensureBook(books: Book[]): Book[] {
+  return books.length ? books : [{ id: newId(), name: '내 단어장', color: 0 }]
+}
+
+export function removeBook(lib: Library, id: string): Library {
+  const books = lib.books.filter(book => book.id !== id)
+  if (books.length === lib.books.length) return lib
+  return { ...lib, books: ensureBook(books), words: lib.words.filter(word => word.bookId !== id) }
+}
+
 export function removeSamples(lib: Library): Library {
   const words = lib.words.filter(w => w.sample !== true)
   const books = lib.books.filter(b => b.sample !== true || words.some(w => w.bookId === b.id))
-  return { ...lib, words, books: books.length ? books : [{ id: newId(), name: '내 단어장', color: 0 }] }
+  return { ...lib, words, books: ensureBook(books) }
 }
 
 export function newId() {
