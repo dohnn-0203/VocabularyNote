@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { AccountBar, ProfileAccount } from './cloud/Account'
+import { hosted } from './cloud/auth'
+import type { Session as CloudSession } from './cloud/auth'
 import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
 import type { Book, Filter, Library, Sort, Word } from './model'
@@ -20,7 +23,11 @@ type Dialog =
   | { type: 'deleteWord', word: Word }
   | { type: 'study', session: Session }
 
-function initial() {
+function initial(session?: CloudSession) {
+  if (hosted) {
+    const lib = session?.sync.snapshot().library ?? sampleLibrary()
+    return { lib, active: lib.books[0].id, grid: false, error: false }
+  }
   try {
     const json = localStorage.getItem(key)
     const lib = json ? parseLibrary(json) : sampleLibrary()
@@ -44,9 +51,15 @@ function BackToTop() {
   return visible ? <button className="icon to-top" onClick={() => window.scrollTo(0, 0)} aria-label="맨 위로"><ArrowUp size={20} /></button> : null
 }
 
-export function App() {
-  const [start] = useState(initial)
-  const [lib, setLib] = useState(start.lib)
+const idleSubscribe = () => () => {}
+const emptySnapshot = () => undefined
+
+export function App({ session, onLogin }: { session?: CloudSession, onLogin: () => void }) {
+  const [start] = useState(() => initial(session))
+  const [local, setLocal] = useState(start.lib)
+  const cloud = useSyncExternalStore(session?.sync.subscribe ?? idleSubscribe, session?.sync.snapshot ?? emptySnapshot)
+  const lib = cloud?.library ?? local
+  const setLib = session?.sync.change ?? setLocal
   const [group, setGroup] = useState(start.active)
   const [grid, setGrid] = useState(start.grid)
   const [blocked, setBlocked] = useState(start.error)
@@ -76,7 +89,7 @@ export function App() {
     return () => clearInterval(timer)
   }, [])
   useEffect(() => {
-    if (blocked) return
+    if (hosted || blocked) return
     try {
       localStorage.setItem(key, JSON.stringify(lib))
       localStorage.setItem(key + '.active', group)
@@ -87,11 +100,12 @@ export function App() {
     }
   }, [lib, group, grid, blocked])
   useEffect(() => {
+    if (hosted) return
     function sync(event: StorageEvent) {
       if (event.key !== key || !event.newValue) return
       try {
         const next = parseLibrary(event.newValue)
-        setLib(next)
+        setLocal(next)
         setGroup(current => Object.hasOwn(groups, current) || next.books.some(b => b.id === current) ? current : next.books[0].id)
         setDialog(undefined)
         setToast({ text: '다른 탭에서 변경한 내용을 불러왔어요.' })
@@ -100,6 +114,9 @@ export function App() {
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [])
+  useEffect(() => {
+    if (!Object.hasOwn(groups, group) && !lib.books.some(b => b.id === group)) setGroup(lib.books[0].id)
+  }, [group, lib.books])
   const query = search.trim()
   const book = !query ? lib.books.find(b => b.id === group) : undefined
   const title = query ? '“' + query + '” 검색 결과' : book?.name ?? groups[group]
@@ -158,7 +175,7 @@ export function App() {
   const sidebar = <Sidebar lib={lib} group={query || history ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
     createBook={() => setDialog({ type: 'editBook' })} editGoal={openGoal} />
   return <Feedback.Provider value={{ speed: lib.speed, notify }}>
-    <Header name={lib.name} history={history} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
+    <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={hosted && !session} name={lib.name} history={history} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
       onMenu={() => setDialog({ type: 'drawer' })} settings={settings} search={search} onSearch={handleSearch}
       searching={searching} setSearching={setSearching} />
     {(blocked || error) && <div className="save-warning" role="alert">
@@ -168,6 +185,7 @@ export function App() {
     <div className="container layout">
       {sidebar}
       <main>
+        <AccountBar session={session} onLogin={onLogin} />
         {history ? <History lib={lib} editGoal={openGoal} /> : <>
           <Hero book={book} title={title} total={selected.length} learned={learned} words={visible}
             edit={() => setDialog({ type: 'editBook', book })} remove={() => book && setDialog({ type: 'deleteBook', book })}
@@ -184,7 +202,7 @@ export function App() {
     </div>
     <BackToTop />
     {dialog?.type === 'drawer' && <Modal title="단어장 목록" onClose={close} className="drawer">{sidebar}</Modal>}
-    {dialog?.type === 'settings' && <Settings lib={lib} onSave={replaceLibrary} onClose={close} />}
+    {dialog?.type === 'settings' && <Settings cloud={!!session} lib={lib} onSave={replaceLibrary} onClose={close} />}
     {dialog?.type === 'goal' && <GoalDialog goal={lib.goal} onSave={goal => { setLib({ ...lib, goal }); close() }} onClose={close} />}
     {dialog?.type === 'editBook' && <EditBook book={dialog.book} books={lib.books} onSave={saveBook} onClose={close} />}
     {dialog?.type === 'editWord' && <EditWord word={dialog.word} active={group} lib={lib} onSave={saveWord} onClose={close} prefill={query} />}

@@ -5,11 +5,12 @@ import { groups, inGroup } from './model'
 import { BookIcon, GoalIcon, Menu } from './ui'
 
 type HeaderProps = {
+  account: React.ReactNode, demo: boolean,
   history: boolean, showPage: (history: boolean) => void, onQuiz: () => void,
   onMenu: () => void, settings: () => void, name: string, search: string, onSearch: (query: string) => void,
   searching: boolean, setSearching: (visible: boolean) => void,
 }
-export function Header({ history, showPage, onQuiz, onMenu, settings, name, search, onSearch, searching, setSearching }: HeaderProps) {
+export function Header({ account, demo, history, showPage, onQuiz, onMenu, settings, name, search, onSearch, searching, setSearching }: HeaderProps) {
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
@@ -40,8 +41,10 @@ export function Header({ history, showPage, onQuiz, onMenu, settings, name, sear
       </div>
       <button className="icon mobile-search" onClick={() => setSearching(true)} aria-label="단어 검색 열기"><Search size={22} /></button>
       <Menu label="프로필 메뉴" buttonClass="profile" className="profile-menu" trigger={<><span className="avatar"><img src="./duck.webp" alt="" /></span><ChevronDown size={16} /></>}>
-        <div className="profile-name">{name}님</div>
-        <button onClick={settings}><Settings2 size={17} />설정 및 백업</button>
+        <div className="profile-name">{demo ? '체험 모드' : name + '님'}</div>
+        {!demo && <button onClick={settings}><Settings2 size={17} />설정 및 백업</button>}
+        {demo && <button onClick={() => showPage(true)}><ChartNoAxesColumn size={17} />체험 학습 기록</button>}
+        {account}
       </Menu>
     </div>
   </header>

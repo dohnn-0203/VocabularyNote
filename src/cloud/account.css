@@ -1,0 +1,22 @@
+.cloud-bar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin: 0 2px 14px; gap: 8px 18px; color: #666887; font-size: 14px; font-weight: 550 }
+.cloud-bar.demo, .cloud-bar.warning { justify-content: space-between }
+.cloud-bar span, .cloud-bar button { display: inline-flex; align-items: center; gap: 6px }
+.cloud-bar button { color: #5f48cd; min-height: 30px; font-weight: 690; white-space: nowrap }
+.cloud-bar span svg { color: var(--accent) }
+.cloud-bar.warning { border-radius: 13px; background: #fff1e4; color: #8a4317; padding: 11px 15px }
+.cloud-bar.warning p { width: 100%; word-break: keep-all; font-weight: 500 }
+.login .modal-body > img, .connection img { display: block; margin: auto }
+.login p { text-align: center; margin: 15px 0 22px; font-weight: 590; word-break: keep-all }
+.login p.hint { margin: 16px auto 0; font-size: 13px; max-width: 310px }
+.login p.error { margin-bottom: 6px }
+.login .connection-action { display: block; margin: 12px auto 0; min-height: 36px; font-size: 14px }
+.login .btn.full { font-size: 15px; min-height: 44px }
+.google-login { display: grid; justify-content: center; align-items: center; min-height: 42px; margin-bottom: 6px; overflow: hidden }
+.connection { min-height: 75vh; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px }
+.connection img { margin: 0 }
+.connection h1 { font-size: 22px }
+@media (max-width: 630px) {
+  .cloud-bar { gap: 4px 8px; font-size: 12px; margin-bottom: 9px }
+  .cloud-bar.demo span { flex: 1; word-break: keep-all }
+  .cloud-bar button { min-height: 34px }
+}

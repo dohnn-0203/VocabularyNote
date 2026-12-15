@@ -74,7 +74,16 @@ export function GoalDialog({ goal, onSave, onClose }: Close & { goal: number, on
   </Modal>
 }
 
-export function Settings({ lib, onSave, onClose }: Close & { lib: Library, onSave: (lib: Library, replace: boolean) => void }) {
+export function downloadLibrary(lib: Library) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(lib)], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'VocaNote-' + localDate() + '.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
+export function Settings({ lib, cloud, onSave, onClose }: Close & { cloud: boolean, lib: Library, onSave: (lib: Library, replace: boolean) => void }) {
   const [name, setName] = useState(lib.name)
   const [speed, setSpeed] = useState(lib.speed)
   const [error, setError] = useState('')
@@ -82,14 +91,6 @@ export function Settings({ lib, onSave, onClose }: Close & { lib: Library, onSav
   const [clear, setClear] = useState(false)
   const pick = useRef<HTMLInputElement>(null)
   const sampleCount = lib.words.filter(w => w.sample).length
-  function download() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(lib)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'VocaNote-' + localDate() + '.json'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10000)
-  }
   async function read(file?: File) {
     if (!file) return
     setError('')
@@ -112,8 +113,8 @@ export function Settings({ lib, onSave, onClose }: Close & { lib: Library, onSav
       </select></label>
       <section className="data-tools">
         <h3>단어장 데이터</h3>
-        <p className="hint">이 브라우저에 자동으로 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업해 주세요.</p>
-        <div><button className="btn" type="button" onClick={download}><Download size={17} />백업 저장</button>
+        <p className="hint">{cloud ? '로그인한 기기끼리 자동으로 동기화돼요. 백업을 불러오면 서버 내용도 교체돼요. 무료 기간이 끝나기 전에 백업을 저장해 주세요.' : '이 브라우저에 자동으로 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업해 주세요.'}</p>
+        <div><button className="btn" type="button" onClick={() => downloadLibrary(lib)}><Download size={17} />백업 저장</button>
           <button className="btn" type="button" onClick={() => pick.current?.click()}><FileUp size={17} />불러오기</button></div>
         <input hidden type="file" ref={pick} accept="application/json,.json" onChange={e => { void read(e.target.files?.[0]); e.target.value = '' }} />
         {error && <p className="error" role="alert">{error}</p>}
