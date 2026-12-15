@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CloudCheck, CloudOff, CloudUpload, Download, LogIn, LogOut, Mail, RefreshCw } from 'lucide-react'
 import { Confirm, Modal } from '../ui'
 import { downloadLibrary } from '../Editors'
-import { consumeCallback, emailLogin, loginMessage, renderGoogle, signOut } from './auth'
-import { canConnect, LocalSetupError } from './connection'
+import { consumeCallback, emailLogin, googleRedirect, loginMessage, renderGoogle, signOut } from './auth'
+import { callback, canConnect, LocalSetupError, onPages } from './connection'
 import type { Session } from './auth'
 import type { Phase } from './sync'
 
@@ -26,23 +26,54 @@ function Login({ start, error, onClose, history }: {
   const container = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState(error)
   const [loaded, setLoaded] = useState(false)
+  const [popupHelp, setPopupHelp] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [sameTab] = useState(() => onPages && window.matchMedia('(max-width: 680px), (pointer: coarse)').matches)
+  const [copied, setCopied] = useState(false)
+  const embedded = onPages && /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(navigator.userAgent)
   useEffect(() => {
+    if (sameTab) return
     let active = true
-    renderGoogle(container.current!, start).then(() => { if (active) setLoaded(true) }).catch(error => {
-      if (active) setMessage(error instanceof LocalSetupError ? loginMessage(error) : 'Google 로그인을 불러올 수 없어요. 이메일로 로그인하거나 다시 열어 주세요.')
+    let timer: ReturnType<typeof setTimeout>
+    renderGoogle(container.current!, start, () => {
+      if (!active) return
+      setMessage('')
+      clearTimeout(timer)
+      timer = setTimeout(() => setPopupHelp(true), 4500)
+    }).then(() => { if (active) setLoaded(true) }).catch(error => {
+      if (active) setMessage(error instanceof LocalSetupError ? loginMessage(error) : 'Google 버튼을 불러올 수 없어요. Chrome이나 Safari에서 사이트를 직접 열어 주세요.')
     })
-    return () => { active = false }
-  }, [start])
+    return () => { active = false; clearTimeout(timer) }
+  }, [start, attempt, sameTab])
+  function retryGoogle() {
+    setPopupHelp(false)
+    setLoaded(false)
+    setMessage('')
+    setAttempt(n => n + 1)
+  }
   return <Modal title={history ? '학습 기록 로그인' : '내 단어장 로그인'} className="compact login" onClose={onClose}>
     <img src="./duck.webp" alt="" width={148} />
     <p>{history ? '로그인하면 학습 기록과 달성한 목표를 확인할 수 있어요.' : '로그인하면 내 단어장이 자동으로 동기화돼요.'}</p>
-    <div ref={container} className="google-login" />
-    {!loaded && !message && <p className="hint">Google 로그인을 준비하고 있어요.</p>}
-    <button className="btn full primary" onClick={() => emailLogin().catch(error => setMessage(error instanceof LocalSetupError ? loginMessage(error) : '브라우저에서 세션 저장을 허용해 주세요.'))}>
+    {embedded && <div className="open-browser">
+      앱 안에서는 Google 로그인이 차단될 수 있어요. 이 주소를 Chrome이나 Safari에서 열어 주세요.
+      <button className="text-link" onClick={async () => {
+        try { await navigator.clipboard.writeText(callback); setCopied(true) }
+        catch { setMessage('vocanote.pages.dev 주소를 길게 눌러 복사해 주세요.') }
+      }}>{copied ? '주소를 복사했어요' : 'vocanote.pages.dev 주소 복사'}</button>
+    </div>}
+    {!sameTab && <div key={attempt} ref={container} className="google-login" />}
+    {!sameTab && !loaded && !message && <p className="hint">Google 로그인을 준비하고 있어요.</p>}
+    {onPages && <button className={sameTab ? 'btn full primary redirect-google' : 'text-link retry-google'}
+      onClick={() => googleRedirect().catch(error => setMessage(error instanceof LocalSetupError ? loginMessage(error) : '이 브라우저에서 세션 저장을 허용한 뒤 다시 시도해 주세요.'))}>
+      {sameTab ? 'Google 계정으로 계속하기' : '팝업 없이 Google 로그인'}
+    </button>}
+    <button className={sameTab ? 'btn full' : 'btn full primary'} onClick={() => emailLogin().catch(error => setMessage(error instanceof LocalSetupError ? loginMessage(error) : '브라우저에서 세션 저장을 허용해 주세요.'))}>
       <Mail size={18} />이메일과 비밀번호로 로그인
     </button>
     {message && <p role="alert" className="error">{message}</p>}
-    <p className="hint">등록된 소유자만 로그인할 수 있어요. 로그인 전에 추가한 단어는 개인 단어장으로 옮겨지지 않아요.</p>
+    {popupHelp && <p className="hint" role="status">{onPages ? '계정 창이 닫히면 위의 ‘팝업 없이 Google 로그인’을 선택해 주세요.' : '계정 선택 창이 안 열리면 Chrome이나 Safari에서 이 사이트의 팝업을 허용해 주세요.'}</p>}
+    {!sameTab && (popupHelp || (!loaded && message)) && <button className="text-link retry-google" onClick={retryGoogle}>Google 로그인 다시 시도</button>}
+    <p className="hint">{sameTab && 'Google 로그인 후 이 탭으로 돌아옵니다. '}처음 등록한 소유자 계정을 선택해 주세요. 로그인 전에 추가한 단어는 개인 단어장으로 옮겨지지 않아요.</p>
   </Modal>
 }
 

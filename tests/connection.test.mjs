@@ -16,6 +16,29 @@ test('the local server accepts only four non-secret fields', () => {
   }
 })
 
+test('local browser navigation prefers localhost without moving offline data or OAuth responses', () => {
+  const login = localLogin('.')
+  function navigate(host, url, mode = 'navigate') {
+    let destination
+    const res = {
+      writeHead(code, headers) {
+        assert.equal(code,302)
+        destination = headers.Location
+        return this
+      },
+      end() {},
+    }
+    login({method:'GET',url,headers:{host,'sec-fetch-mode':mode}},res,() => { destination = 'next' })
+    return destination
+  }
+  assert.equal(navigate('127.0.0.1:5173','/'),'http://localhost:5173/')
+  for (const path of ['/?offline','/?code=fake&state=test','/?error=denied','/logo.svg']) {
+    assert.equal(navigate('127.0.0.1:5173',path),'next')
+  }
+  assert.equal(navigate('localhost:5173','/'),'next')
+  assert.equal(navigate('127.0.0.1:5173','/','cors'),'next')
+})
+
 test('only same-origin requests on the loopback interface receive local settings', t => {
   const root = mkdtempSync(join(tmpdir(),'vocanote-test-'))
   t.after(() => rmSync(root,{recursive:true,force:true}))

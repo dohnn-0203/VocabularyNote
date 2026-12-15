@@ -17,6 +17,12 @@ export function publicSettings(raw) {
 export function localLogin(root) {
   const path = resolve(root, '..', 'VocaNote-private', 'aws', 'VocaNote-connection.json')
   return function loginSettings(req, res, next) {
+    // Leave offline storage and OAuth callback parameters on their original origin.
+    if (req.method === 'GET' && req.url === '/' && req.headers.host === '127.0.0.1:5173' &&
+        req.headers['sec-fetch-mode'] === 'navigate') {
+      res.writeHead(302, { Location: 'http://localhost:5173/', 'Cache-Control': 'no-store' }).end()
+      return
+    }
     if (req.url !== '/_local/login') return next()
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')

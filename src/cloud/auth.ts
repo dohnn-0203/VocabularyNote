@@ -1,9 +1,11 @@
-import { callback, canConnect, connection, LocalSetupError, onPages } from './connection'
-import { emptyLibrary } from '../model'
-import { ApiError, connect, LibrarySync } from './sync'
+import { callback, canConnect, connection, LocalSetupError, onPages } from './connection.ts'
+import { emptyLibrary } from '../model.ts'
+import { ApiError, connect, LibrarySync } from './sync.ts'
 import type { Provider } from './sync'
 
 const authorizationKey = 'vocanote.pkce.v1'
+const googleKey = 'vocanote.google.redirect.v1'
+class GoogleCallbackError extends Error {}
 export type Session = { provider: Provider, sync: LibrarySync, expires: number }
 
 function encode(bytes: Uint8Array) {
@@ -23,8 +25,45 @@ export async function emailLogin() {
   location.assign(authServer + '/oauth2/authorize?' + query)
 }
 
+// Same-tab OpenID Connect for mobile browsers that close or block popup windows.
+export async function googleRedirect() {
+  if (!canConnect || !onPages) throw new LocalSetupError()
+  const { googleClient } = await connection()
+  const state = random(), nonce = random()
+  sessionStorage.setItem(googleKey, JSON.stringify({
+    state, nonce, started: Date.now(), returnToHistory: location.hash === '#history',
+  }))
+  const query = new URLSearchParams({
+    client_id: googleClient, redirect_uri: callback, response_type: 'id_token', response_mode: 'fragment',
+    scope: 'openid email', prompt: 'select_account', state, nonce,
+  })
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + query)
+}
+
+async function finishGoogle(fragment: URLSearchParams) {
+  const stored = sessionStorage.getItem(googleKey)
+  sessionStorage.removeItem(googleKey)
+  const record = stored && JSON.parse(stored)
+  const token = fragment.get('id_token')
+  if (!record || !token || fragment.has('error') || fragment.has('access_token') ||
+      fragment.getAll('id_token').length !== 1 || fragment.getAll('state').length !== 1 ||
+      !record.state || fragment.get('state') !== record.state || !Number.isFinite(record.started) ||
+      record.started > Date.now() || Date.now() - record.started > 600000) throw new GoogleCallbackError()
+  const session = await startSession('google', token, record.nonce)
+  if (record.returnToHistory === true) history.replaceState(null, '', callback + '#history')
+  return session
+}
+
 export function consumeCallback(): Promise<Session> | undefined {
   if (!canConnect) return
+  if (onPages) {
+    const fragment = new URLSearchParams(location.hash.slice(1))
+    if (fragment.has('id_token') || fragment.has('error') || fragment.has('access_token')) {
+      // Strip the entire response synchronously before rendering or starting any requests.
+      history.replaceState(null, '', callback)
+      return finishGoogle(fragment)
+    }
+  }
   const query = new URLSearchParams(location.search)
   if (!query.has('code') && !query.has('error')) return
   history.replaceState(null, '', callback)
@@ -62,35 +101,59 @@ async function startSession(provider: Provider, token: string, nonce: string): P
   return { provider, sync: new LibrarySync(api, library, remote.revision), expires: claims.exp * 1000 }
 }
 
+type GoogleResponse = { credential: string, state?: string }
 type GoogleIdentity = {
-  initialize: (options: { client_id: string, nonce: string, auto_select: false, callback: (data: { credential: string }) => void }) => void
-  renderButton: (element: HTMLElement, options: Record<string, string | number>) => void
+  initialize: (options: { client_id: string, nonce: string, auto_select: false, callback: (data: GoogleResponse) => void }) => void
+  renderButton: (element: HTMLElement, options: Record<string, string | number | (() => void)>) => void
   disableAutoSelect: () => void
 }
 declare global {
   interface Window { google?: { accounts: { id: GoogleIdentity } } }
 }
 
-let googleScript: Promise<void> | undefined
-export async function renderGoogle(button: HTMLElement, onSignIn: (pending: Promise<Session>) => void) {
+type StartLogin = (pending: Promise<Session>) => void
+let googleReady: Promise<GoogleIdentity> | undefined
+let activeButton: { button: HTMLElement, state: string, start: StartLogin } | undefined
+
+async function setupGoogle() {
   const { googleClient } = await connection()
-  googleScript ??= new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true
-    script.onload = () => resolve()
-    script.onerror = () => { googleScript = undefined; reject(new Error()) }
+    function failed() {
+      clearTimeout(timer)
+      script.remove()
+      reject(new Error())
+    }
+    const timer = setTimeout(failed, 12000)
+    script.onload = () => { clearTimeout(timer); resolve() }
+    script.onerror = failed
     document.head.append(script)
   })
-  await googleScript
   const google = window.google?.accounts.id
   if (!google) throw new Error()
-  if (!button.isConnected || button.hasChildNodes()) return
+  // GIS has one configuration per page. Match each response to the dialog that opened it.
   const nonce = random()
-  google.initialize({ client_id: googleClient, auto_select: false, nonce, callback: ({ credential }) => {
-    if (button.isConnected) onSignIn(startSession('google', credential, nonce))
+  google.initialize({ client_id: googleClient, auto_select: false, nonce, callback: ({ credential, state }) => {
+    const current = activeButton
+    if (!current?.button.isConnected || current.state !== state) return
+    activeButton = undefined
+    current.start(startSession('google', credential, nonce))
   } })
+  return google
+}
+
+export async function renderGoogle(button: HTMLElement, start: StartLogin, onClick: () => void) {
+  const google = await (googleReady ??= setupGoogle().catch(error => {
+    googleReady = undefined
+    throw error
+  }))
+  if (!button.isConnected || button.hasChildNodes()) return
+  const state = random()
+  activeButton = { button, state, start }
   google.renderButton(button, { theme: 'outline', type: 'standard', size: 'large', locale: 'ko',
+    state, click_listener: onClick,
     text: 'continue_with', shape: 'rectangular', width: Math.min(350, button.clientWidth) })
 }
 
@@ -106,10 +169,15 @@ export async function signOut(provider: Provider) {
 }
 
 export function loginMessage(error: unknown) {
+  if (error instanceof GoogleCallbackError) return 'Google 로그인이 취소되었거나 시간이 지났어요. 같은 탭에서 다시 시도해 주세요.'
   if (error instanceof LocalSetupError) return onPages
     ? '로그인 설정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
     : '로컬 서버에서 로그인 설정을 읽지 못했어요. 서버 상태를 확인해 주세요.'
-  if (error instanceof ApiError && error.status === 403) return '등록된 소유자 계정만 로그인할 수 있어요.'
+  if (error instanceof ApiError && error.status === 401) return '인증을 확인하지 못했어요. 기기의 날짜와 시간이 맞는지 확인하고 다시 로그인해 주세요.'
+  if (error instanceof ApiError && error.status === 403) return '등록된 소유자만 로그인할 수 있어요. 처음 등록한 Gmail 계정을 선택해 주세요.'
+  if (error instanceof ApiError && error.status === 429) return '로그인 요청이 많아요. 잠시 후 다시 시도해 주세요.'
+  if (error instanceof ApiError && error.status >= 500) return '동기화 서버가 응답하지 않아요. 잠시 후 다시 로그인해 주세요.'
+  if (error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError')) return '단어장 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 로그인해 주세요.'
   if (error instanceof ApiError && error.status === 422) return '서버의 단어장 형식을 확인할 수 없어 동기화를 중단했어요.'
   return '로그인을 완료하지 못했어요. 연결과 계정을 확인한 뒤 다시 시도해 주세요.'
 }

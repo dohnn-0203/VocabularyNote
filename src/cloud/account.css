@@ -9,6 +9,10 @@
 .login p { text-align: center; margin: 15px 0 22px; font-weight: 590; word-break: keep-all }
 .login p.hint { margin: 16px auto 0; font-size: 13px; max-width: 310px }
 .login p.error { margin-bottom: 6px }
+.login .retry-google { display: block; margin: 8px auto 0; min-height: 36px }
+.login .redirect-google, .login .open-browser, .login .retry-google { margin-bottom: 10px }
+.login .open-browser { text-align: center; padding: 12px; border-radius: 12px; background: #f3f1ff; font-size: 14px; word-break: keep-all }
+.login .open-browser button { display: block; margin: 4px auto 0; min-height: 36px; user-select: text }
 .login .btn.full { font-size: 15px; min-height: 44px }
 .google-login { display: grid; justify-content: center; align-items: center; min-height: 42px; margin-bottom: 6px; overflow: hidden }
 .connection { min-height: 75vh; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px }

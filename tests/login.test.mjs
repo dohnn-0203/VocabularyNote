@@ -68,28 +68,33 @@ test('owner login requires matching PKCE state, nonce and a successful library r
   }
   assert.equal(mock.mock.calls.length, 4)
 
-  let google, logoutHash
+  let google, googleButton, logoutHash
   globalThis.document = {
     createElement: () => ({}),
     head: { append: script => script.onload() },
   }
   globalThis.window = { google: { accounts: { id: {
-    initialize: args => { google = args }, renderButton: () => {}, disableAutoSelect: () => {},
+    initialize: args => { google = args }, renderButton: (_, options) => { googleButton = options }, disableAutoSelect: () => {},
   } } } }
   let result
   const element = { isConnected: true, hasChildNodes: () => false, clientWidth: 320 }
-  await auth.renderGoogle(element, pending => { result = pending })
+  const showGoogle = () => auth.renderGoogle(element, pending => { result = pending }, () => {})
+  await showGoogle()
   assert.equal(google.client_id, '100-example.apps.googleusercontent.com')
   const payload = { nonce: google.nonce, exp: Date.now()/1000 + 3600 }
   const credential = 'test.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.test'
   mock.mock.mockImplementation(async () => new Response(null, { status: 403 }))
-  google.callback({ credential })
+  const initialState = googleButton.state
+  assert.ok(initialState)
+  google.callback({ credential, state: initialState })
   await assert.rejects(result, error => error.status === 403)
+  await showGoogle()
+  assert.notEqual(googleButton.state, initialState)
   mock.mock.mockImplementation(async url => {
     assert.ok(url.endsWith('/library/google'))
     return Response.json({ revision: null, library: null })
   })
-  google.callback({ credential })
+  google.callback({ credential, state: googleButton.state })
   assert.equal((await result).provider, 'google')
   assert.equal(session.size, 0)
   location.reload = () => { logoutHash = location.hash }
