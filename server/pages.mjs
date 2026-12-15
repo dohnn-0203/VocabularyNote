@@ -35,8 +35,11 @@ export function memberGateway(endpoint, transport = fetch) {
           if (bearer) outgoing.set('Authorization','Bearer '+bearer)
           if (match) outgoing.set('If-None-Match',match)
           if (method !== 'GET') outgoing.set('Content-Type','application/json')
-          const res = await transport(endpoint+path,{method,headers:outgoing,redirect:'error',
+          // Earlier Pages runtimes reject redirect:'error' before making the request.
+          // Never follow an upstream redirect or pass its response through to the browser.
+          const res = await transport(endpoint+path,{method,headers:outgoing,redirect:'manual',
             body:method==='GET' ? undefined : raw, signal:AbortSignal.timeout(16000)})
+          if (res.status >= 300 && res.status < 400) return {status:502,body:{error:'unavailable'}}
           return {status:res.status,body:res.status === 204 ? undefined : await res.json()}
         }
         const result = await sessionRequest(service,{path,method,input,authorization:headers.get('authorization'),

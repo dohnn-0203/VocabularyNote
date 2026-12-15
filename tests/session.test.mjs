@@ -21,6 +21,7 @@ async function setup(t) {
       ? {sub:token,email:token === proof ? manager : 'reader@example.test',expires:start+hour} : null})
   const gateway = memberGateway('https://example.test/members/', async (url,opts) => {
     const {headers,method,body} = opts
+    assert.equal(opts.redirect,'manual')
     assert.equal(headers.has('cookie'),false)
     const result = await service({path:url.split('/').pop(),method,input:body && JSON.parse(body),
       match:headers.get('if-none-match'),bearer:headers.get('authorization')?.slice(7)})
@@ -170,6 +171,25 @@ test('the gateway rejects cross-site and unbound requests before contacting the 
   assert.equal(await check('https://example.test',{'sec-fetch-site':'same-origin'}),403)
   assert.equal(await check(origin,{'sec-fetch-site':'same-origin',origin:'https://example.test'}),403)
   assert.equal(await check(origin,{'sec-fetch-site':'same-origin','X-VocaNote-Session':randomUUID()}),401)
+})
+
+test('Pages rejects upstream redirects without following them or forwarding any response headers',async ()=>{
+  let calls=0
+  const gateway=memberGateway('https://example.test/members/',async (url,opts)=>{
+    calls++
+    assert.equal(url,'https://example.test/members/google')
+    assert.equal(opts.redirect,'manual')
+    return Response.redirect('https://other.example.test/',307)
+  })
+  const response=await gateway.fetch(new Request(origin+'/api/members/google',{
+    method:'POST',headers:{origin,'sec-fetch-site':'same-origin','content-type':'application/json',
+      authorization:'Bearer '+randomUUID()},body:JSON.stringify({intent:'login'}),
+  }))
+  assert.equal(calls,1)
+  assert.equal(response.status,502)
+  assert.equal(response.headers.has('location'),false)
+  assert.equal(response.headers.has('set-cookie'),false)
+  assert.deepEqual(await response.json(),{error:'unavailable'})
 })
 
 test('local owner reads the same notebook and never reports an unauthenticated save as successful',async ()=>{
