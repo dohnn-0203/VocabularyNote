@@ -1,29 +1,67 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { localLogin, publicSettings } from '../tools/local-login.mjs'
 
-test('private setup stays on this device, rejects extra fields and cannot supply arbitrary hosts', async () => {
-  let record
-  globalThis.location = { origin: 'https://dohnn-0203.github.io', pathname: '/VocabularyNote/' }
-  globalThis.localStorage = {
-    getItem: () => record, setItem: (_, value) => { record = value }, removeItem: () => { record = undefined },
+const sample = { region:'us-east-1', apiId:'example123', emailClient:'demoapp12345',
+  googleClient:'123-example.apps.googleusercontent.com' }
+
+test('the local server accepts only four non-secret fields', () => {
+  assert.deepEqual(publicSettings(JSON.stringify(sample)),sample)
+  for (const other of [{region:'a.example.org'}, {apiId:'foo/bar'}, {password:'bad'}, {key:'bad'},
+    {emailClient:4}, {googleClient:[]}, {token:'bad'}, {client_secret:'bad'}, {region: 'us-east-1/'}]) {
+    assert.throws(() => publicSettings(JSON.stringify({...sample,...other})))
   }
-  const app = await import('../src/cloud/connection.ts')
-  const source = { region:'us-east-1',apiId:'example123',emailClient:'demoapp12345',googleClient:'123-example.apps.googleusercontent.com' }
-  assert.equal(app.configured(), false)
-  assert.throws(() => app.connection())
-  for (const extra of [{ region:'a.example.org' },{ apiId:'foo/bar' },{ password:'bad' },{ key:'bad' },{ emailClient:4 },{ googleClient:[] }]) {
-    assert.throws(() => app.configureDevice(JSON.stringify({...source,...extra})))
-    assert.equal(record, undefined)
+})
+
+test('only same-origin requests on the loopback interface receive local settings', t => {
+  const root = mkdtempSync(join(tmpdir(),'vocanote-test-'))
+  t.after(() => rmSync(root,{recursive:true,force:true}))
+  const folder = join(root,'VocaNote-private','aws')
+  mkdirSync(folder, {recursive:true})
+  const handle = localLogin(join(root,'app'))
+  const run = (changes={}, ip='127.0.0.1', method='GET') => {
+    const req = { method, url:'/_local/login', socket:{remoteAddress:ip}, headers:{
+      host:'localhost:5173','sec-fetch-site':'same-origin','x-vocanote-local':'1',...changes,
+    }}
+    const result = { headers:{}, setHeader(k,v){this.headers[k]=v}, writeHead(code){this.code=code;return this},
+      end(payload){this.payload=payload} }
+    handle(req,result,()=>assert.fail())
+    return result
   }
-  app.configureDevice(JSON.stringify(source))
-  assert.deepEqual(JSON.parse(record),source)
-  const reload = await import('../src/cloud/connection.ts?reload')
-  assert.equal(reload.configured(), true)
-  assert.ok(reload.connection().endpoint.startsWith('https://' + source.apiId + '.execute-api.'))
-  reload.forgetDevice()
-  assert.equal(record, undefined)
-  assert.throws(() => reload.connection())
-  globalThis.location.pathname='/'
-  const outside = await import('../src/cloud/connection.ts?outside')
-  assert.throws(() => outside.configureDevice(JSON.stringify(source)))
+  assert.equal(run().code,503)
+  const localFile = join(folder,'VocaNote-connection.json')
+  writeFileSync(localFile,JSON.stringify(sample))
+  for (const blocked of [run({host:'example.org'}),run({origin:'https://example.org'}),
+    run({'sec-fetch-site':'same-site'}),run({'x-vocanote-local':undefined}),run({},'192.168.1.5'),run({},'127.0.0.1','POST')]) {
+    assert.equal(blocked.code,403)
+    assert.equal(blocked.payload,undefined)
+  }
+  const ok = run()
+  assert.equal(ok.code,200)
+  assert.equal(ok.headers['Cache-Control'],'no-store')
+  assert.deepEqual(JSON.parse(ok.payload),sample)
+  writeFileSync(localFile,JSON.stringify({...sample, token:'private'}))
+  assert.equal(run().code,503)
+  assert.equal(run().payload,undefined)
+})
+
+test('no cloud setup on file, network, public, preview or offline pages', async t => {
+  const network = t.mock.method(globalThis, 'fetch', async () => Response.json(sample))
+  for (const [index,url] of ['file:///VocaNote.html','http://localhost:4173/','https://example.org/',
+    'http://localhost:5173/?offline','http://192.168.1.4:5173/','http://127.0.0.1:5173/other/'].entries()) {
+    globalThis.location = new URL(url)
+    const module = await import('../src/cloud/connection.ts?offline=' + index)
+    assert.equal(module.canConnect,false)
+    await assert.rejects(module.connection())
+  }
+  assert.equal(network.mock.calls.length,0)
+  globalThis.location = new URL('http://localhost:5173/')
+  const app = await import('../src/cloud/connection.ts?loopback')
+  assert.equal(app.canConnect,true)
+  const [one,two] = await Promise.all([app.connection(),app.connection()])
+  assert.equal(one.endpoint,two.endpoint)
+  assert.equal(network.mock.calls.length,1)
 })

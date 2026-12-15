@@ -9,7 +9,6 @@
 .login p { text-align: center; margin: 15px 0 22px; font-weight: 590; word-break: keep-all }
 .login p.hint { margin: 16px auto 0; font-size: 13px; max-width: 310px }
 .login p.error { margin-bottom: 6px }
-.login .connection-action { display: block; margin: 12px auto 0; min-height: 36px; font-size: 14px }
 .login .btn.full { font-size: 15px; min-height: 44px }
 .google-login { display: grid; justify-content: center; align-items: center; min-height: 42px; margin-bottom: 6px; overflow: hidden }
 .connection { min-height: 75vh; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px }

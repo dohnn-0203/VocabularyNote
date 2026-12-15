@@ -7,31 +7,29 @@ test('owner login requires matching PKCE state, nonce and a successful library r
   const bundle = await build({
     configFile: false,
     logLevel: 'silent',
-    plugins: [],
     build: { minify: false, write: false, lib: { entry: 'src/cloud/auth.ts', formats: ['es'] } },
   })
   let target
   const session = new Map()
-  const callback = 'https://dohnn-0203.github.io/VocabularyNote/'
+  const callback = 'http://127.0.0.1:5173/'
   globalThis.location = { ...Object.fromEntries(['origin', 'pathname'].map(k => [k, new URL(callback)[k]])),
     assign: url => { target = new URL(url) }, search: '' }
   globalThis.history = { replaceState: () => { location.search = '' } }
   globalThis.sessionStorage = {
     setItem: (key, v) => session.set(key, v), getItem: key => session.get(key), removeItem: key => session.delete(key),
   }
-  const device = new Map()
   const settings = JSON.stringify({ region: 'us-east-1', apiId: 'example123', emailClient: 'exampleuserclient',
     googleClient: '100-example.apps.googleusercontent.com' })
-  globalThis.localStorage = { getItem: key => device.get(key) ?? null }
   const source = bundle[0].output[0].code
-  const authModule = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
-  const guest = await import(authModule + '#guest')
-  await assert.rejects(guest.emailLogin())
-  assert.equal(guest.consumeCallback(), undefined)
-  device.set('vocanote.connection.v1', settings)
   const auth = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
   let badNonce = false
   const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === '/_local/login') {
+      assert.equal(options.mode, 'same-origin')
+      assert.equal(options.credentials, 'omit')
+      assert.equal(options.cache, 'no-store')
+      return new Response(settings, { headers: { 'content-type': 'application/json' } })
+    }
     if (url.endsWith('/oauth2/token')) {
       assert.equal(options.body.get('redirect_uri'), callback)
       const digest = await crypto.subtle.digest('SHA-256', Buffer.from(options.body.get('code_verifier')))
@@ -42,12 +40,12 @@ test('owner login requires matching PKCE state, nonce and a successful library r
     assert.ok(url.endsWith('/library/email'))
     return Response.json({ revision: null, library: null })
   })
-  assert.equal(device.size, 1)
+  assert.equal(mock.mock.calls.length, 0)
   await auth.emailLogin()
   assert.equal(target.searchParams.get('code_challenge_method'), 'S256')
   location.search = '?code=fake&state=wrong'
   await assert.rejects(auth.consumeCallback())
-  assert.equal(mock.mock.calls.length, 0)
+  assert.equal(mock.mock.calls.length, 1)
   assert.equal(session.size, 0)
   for (const invalid of [true, false]) {
     badNonce = invalid
@@ -62,7 +60,7 @@ test('owner login requires matching PKCE state, nonce and a successful library r
     assert.equal(location.search, '')
     assert.equal(session.size, 0)
   }
-  assert.equal(mock.mock.calls.length, 3)
+  assert.equal(mock.mock.calls.length, 4)
 
   let google
   globalThis.document = {

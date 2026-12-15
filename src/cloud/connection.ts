@@ -1,43 +1,33 @@
-// The owner's device supplies routing information. The build has no deployment configuration.
-const key = 'vocanote.connection.v1'
-export const callback = 'https://dohnn-0203.github.io/VocabularyNote/'
-export const hosted = location.origin === new URL(callback).origin
-export const canConnect = hosted && location.pathname === new URL(callback).pathname
+const origins = ['http://127.0.0.1:5173', 'http://localhost:5173']
+export const canConnect = origins.includes(location.origin) && location.pathname === '/' &&
+  !new URLSearchParams(location.search).has('offline')
+export const callback = location.origin + '/'
 
-function parseConnection(raw: string) {
-  if (raw.length > 1024) throw new Error()
-  const input = JSON.parse(raw)
-  const { region, apiId, emailClient, googleClient } = input
-  if (Object.keys(input).length !== 4 ||
-      ![region, apiId, emailClient, googleClient].every(value => typeof value === 'string') ||
+export class LocalSetupError extends Error {}
+async function readLocalSettings() {
+  if (!canConnect) throw new LocalSetupError()
+  const response = await fetch('/_local/login', {
+    mode: 'same-origin', redirect: 'error', credentials: 'omit', cache: 'no-store',
+    referrerPolicy: 'no-referrer', headers: { 'X-VocaNote-Local': '1' },
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new LocalSetupError()
+  const { apiId, emailClient, googleClient, region } = await response.json()
+  if (!/^[a-z0-9]{10}$/.test(apiId) || !/^[a-z0-9]{10,64}$/.test(emailClient) ||
       !/^[a-z]{2}-[a-z]{3,14}-[1-9]$/.test(region) ||
-      !/^[a-z0-9]{10}$/.test(apiId) || !/^[a-z0-9]{10,64}$/.test(emailClient) ||
-      !/^[0-9]+-[\w-]{4,128}\.apps\.googleusercontent\.com$/.test(googleClient)) throw new Error()
-  return { region, apiId, emailClient, googleClient }
-}
-function readConnection() {
-  try {
-    if (canConnect) return parseConnection(localStorage.getItem(key) ?? '')
-  } catch { /* Storage is unavailable or the file was invalid. Visitors still get the demo. */ }
-}
-let current = readConnection()
-export function configureDevice(raw: string) {
-  if (!canConnect) throw new Error()
-  const config = parseConnection(raw)
-  localStorage.setItem(key, JSON.stringify(config))
-  current = config
-}
-export function forgetDevice() {
-  localStorage.removeItem(key)
-  current = undefined
-}
-export function configured() { return Boolean(current) }
-export function connection() {
-  if (!current) throw new Error()
-  const { apiId, emailClient, googleClient, region } = current
+      !/^[0-9]+-[\w-]{4,128}\.apps\.googleusercontent\.com$/.test(googleClient)) throw new LocalSetupError()
   return {
     authServer: 'https://vocanote-' + apiId + '.auth.' + region + '.amazoncognito.com',
     endpoint: 'https://' + apiId + '.execute-api.' + region + '.amazonaws.com/library/',
     googleClient, emailClient,
   }
+}
+
+// Retain the public client configuration only in the current tab, never in browser storage.
+let pending: ReturnType<typeof readLocalSettings> | undefined
+export function connection() {
+  return pending ??= readLocalSettings().catch(() => {
+    pending = undefined
+    throw new LocalSetupError()
+  })
 }

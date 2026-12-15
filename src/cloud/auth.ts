@@ -1,5 +1,4 @@
-import { callback, configured, connection } from './connection'
-export { hosted } from './connection'
+import { callback, canConnect, connection, LocalSetupError } from './connection'
 import { removeSamples } from '../model'
 import { sampleLibrary } from '../sample'
 import { ApiError, connect, LibrarySync } from './sync'
@@ -14,7 +13,7 @@ function encode(bytes: Uint8Array) {
 const random = () => encode(crypto.getRandomValues(new Uint8Array(32)))
 
 export async function emailLogin() {
-  const { authServer, emailClient } = connection()
+  const { authServer, emailClient } = await connection()
   const verifier = random(), state = random(), nonce = random()
   const challenge = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
   sessionStorage.setItem(authorizationKey, JSON.stringify({ verifier, state, nonce, started: Date.now() }))
@@ -24,7 +23,7 @@ export async function emailLogin() {
 }
 
 export function consumeCallback(): Promise<Session> | undefined {
-  if (!configured()) return
+  if (!canConnect) return
   const query = new URLSearchParams(location.search)
   if (!query.has('code') && !query.has('error')) return
   history.replaceState(null, '', callback)
@@ -32,13 +31,13 @@ export function consumeCallback(): Promise<Session> | undefined {
 }
 
 async function finishLogin(query: URLSearchParams) {
-  const { authServer, emailClient } = connection()
   const stored = sessionStorage.getItem(authorizationKey)
   sessionStorage.removeItem(authorizationKey)
   const record = stored && JSON.parse(stored)
   const code = query.get('code')
   if (!record || !code || query.has('error') || query.get('state') !== record.state ||
     Date.now() - record.started > 600000) throw new Error()
+  const { authServer, emailClient } = await connection()
   const response = await fetch(authServer + '/oauth2/token', {
     method: 'POST', redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(15000),
     body: new URLSearchParams({ grant_type: 'authorization_code', client_id: emailClient, redirect_uri: callback,
@@ -53,7 +52,7 @@ async function startSession(provider: Provider, token: string, nonce: string): P
   const payload = token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/')
   const claims = JSON.parse(atob(payload))
   if (!nonce || nonce !== claims.nonce || !Number.isFinite(claims.exp) || claims.exp * 1000 <= Date.now()) throw new Error()
-  const api = connect(connection().endpoint + provider, token)
+  const api = connect((await connection()).endpoint + provider, token)
   const remote = await api.fetchLibrary()
   if (!remote) throw new Error()
   const library = remote.library ?? removeSamples(sampleLibrary())
@@ -71,7 +70,7 @@ declare global {
 
 let googleScript: Promise<void> | undefined
 export async function renderGoogle(button: HTMLElement, onSignIn: (pending: Promise<Session>) => void) {
-  const { googleClient } = connection()
+  const { googleClient } = await connection()
   googleScript ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
@@ -92,9 +91,9 @@ export async function renderGoogle(button: HTMLElement, onSignIn: (pending: Prom
     text: 'continue_with', shape: 'rectangular', width: Math.min(350, button.clientWidth) })
 }
 
-export function signOut(provider: Provider) {
+export async function signOut(provider: Provider) {
   if (provider === 'email') {
-    const { authServer, emailClient } = connection()
+    const { authServer, emailClient } = await connection()
     location.replace(authServer + '/logout?' + new URLSearchParams({ client_id: emailClient, logout_uri: callback }))
   } else {
     window.google?.accounts.id.disableAutoSelect()
@@ -103,6 +102,7 @@ export function signOut(provider: Provider) {
 }
 
 export function loginMessage(error: unknown) {
+  if (error instanceof LocalSetupError) return '로컬 서버에서 로그인 설정을 읽지 못했어요. 서버 상태를 확인해 주세요.'
   if (error instanceof ApiError && error.status === 403) return '등록된 소유자 계정만 로그인할 수 있어요.'
   if (error instanceof ApiError && error.status === 422) return '서버의 단어장 형식을 확인할 수 없어 동기화를 중단했어요.'
   return '로그인을 완료하지 못했어요. 연결과 계정을 확인한 뒤 다시 시도해 주세요.'

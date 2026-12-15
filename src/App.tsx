@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AccountBar, ProfileAccount } from './cloud/Account'
-import { hosted } from './cloud/auth'
+import { canConnect } from './cloud/connection'
 import type { Session as CloudSession } from './cloud/auth'
 import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
@@ -24,7 +24,7 @@ type Dialog =
   | { type: 'study', session: Session }
 
 function initial(session?: CloudSession) {
-  if (hosted) {
+  if (canConnect) {
     const lib = session?.sync.snapshot().library ?? sampleLibrary()
     return { lib, active: lib.books[0].id, grid: false, error: false }
   }
@@ -89,7 +89,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     return () => clearInterval(timer)
   }, [])
   useEffect(() => {
-    if (hosted || blocked) return
+    if (canConnect || blocked) return
     try {
       localStorage.setItem(key, JSON.stringify(lib))
       localStorage.setItem(key + '.active', group)
@@ -100,7 +100,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
     }
   }, [lib, group, grid, blocked])
   useEffect(() => {
-    if (hosted) return
+    if (canConnect) return
     function sync(event: StorageEvent) {
       if (event.key !== key || !event.newValue) return
       try {
@@ -175,7 +175,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: () 
   const sidebar = <Sidebar lib={lib} group={query || history ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
     createBook={() => setDialog({ type: 'editBook' })} editGoal={openGoal} />
   return <Feedback.Provider value={{ speed: lib.speed, notify }}>
-    <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={hosted && !session} name={lib.name} history={history} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
+    <Header account={<ProfileAccount session={session} onLogin={onLogin} />} demo={canConnect && !session} name={lib.name} history={history} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
       onMenu={() => setDialog({ type: 'drawer' })} settings={settings} search={search} onSearch={handleSearch}
       searching={searching} setSearching={setSearching} />
     {(blocked || error) && <div className="save-warning" role="alert">
