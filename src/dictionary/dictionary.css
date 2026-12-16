@@ -86,6 +86,35 @@
 .dict-parts { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 12px }
 .dict-parts button { padding: 7px 12px; font-size: 14px; background: #f3f4f9; color: #606781; border-radius: 9px; font-weight: 570 }
 .dict-parts button[aria-pressed=true] { background: #edeaff; color: #5543cf; box-shadow: inset 0 0 0 1px #d5ceff }
+.dict-collect-buttons, .pick-tools, .pick-choices { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.dict-collect-buttons { margin-left: auto }
+.dict-collect-buttons .text-link, .pick-tools button { font-size: 14px; min-height: 40px; font-weight: 600 }
+.dict-collect-buttons .btn { padding-inline: 13px; gap: 6px }
+.modal.sense-picker { width: min(570px, 100% - 24px); overflow: hidden }
+.sense-picker .modal-body { display: flex; flex-direction: column; max-height: inherit; padding-bottom: 14px }
+.sense-picker header { margin-bottom: 9px }
+.pick-tools { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 10px }
+.pick-tools strong { font-size: 22px; line-height: 1.25; color: var(--accent); overflow-wrap: anywhere }
+.pick-list { overflow: auto; overscroll-behavior: contain; margin-inline: -5px; padding-inline: 5px; scrollbar-width: thin }
+.pick-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 13px 0; gap: 4px 6px }
+.pick-row + .pick-row { border-top: 1px solid var(--line) }
+.pick-row .part { margin: 8px 3px 0 0 }
+.pick-choices { gap: 6px }
+.pick-choices label { display: flex; align-items: center; gap: 7px; border: 1px solid #e2e4ef; border-radius: 10px; padding: 8px 10px; min-height: 40px; line-height: 1.4; cursor: pointer; font-weight: 580; font-size: 15px; overflow-wrap: anywhere }
+.pick-choices input { flex: none }
+.pick-choices label:has(:checked) { color: #5340c8; background: #f2efff; border-color: #baaefa }
+.pick-choices label:focus-within { outline: 2px solid var(--purple); outline-offset: 1px }
+.pick-row p { grid-column: 2; color: #727991; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere }
+.pick-row p[lang=en] { color: #434c66; font-size: 14px; margin-top: 4px }
+.pick-save { padding-top: 9px; border-top: 1px solid var(--line) }
+@media (max-width: 430px) {
+  .dict-collect-buttons { gap: 9px }
+  .dict-collect-buttons .btn { padding-inline: 10px }
+  .dict-block .dict-collect h3 { font-size: 16px }
+  .pick-row p { grid-column: 1 / -1 }
+  .pick-row .part { font-size: 12px }
+  .pick-choices label { min-height: 43px }
+}
 .dict-block .dict-example .pair-bottom { justify-content: flex-start; padding-top: 6px; margin: 0 }
 .dict-block .dict-example .pair-bottom small { flex-wrap: wrap }
 .dict-block .dict-related button { overflow-wrap: anywhere; text-align: left }

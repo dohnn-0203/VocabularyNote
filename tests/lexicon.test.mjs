@@ -3,14 +3,98 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { combine, combineDetails, findMatches, isEnglish, loadData, lookupFor, parseData, previewMeaning } from '../src/dictionary/lookup.ts'
 import { loadDetail, parseDetail, readPack } from '../src/dictionary/lexicon.ts'
-import { withSenses } from '../src/senses.ts'
+import { enrichWord, withSenses } from '../src/senses.ts'
+import { chosenSenses, meaningGroups } from '../src/dictionary/selection.ts'
 import { questionsFor, isCorrect } from '../src/quiz.ts'
-import { parts } from '../src/model.ts'
+import { emptyLibrary, parseLibrary, parts, splitMeanings } from '../src/model.ts'
 import { lexicons } from '../tools/lexicon-assets.mjs'
 
 const raw = readFileSync('public/dictionary.tsv', 'utf8')
 const pack = name => readFileSync('public/lexicon/' + name + '.tsv', 'utf8')
 const data = parseData(raw, pack('ko'))
+
+test('all 10,000 distinct ranked entries open with a tagged Korean gloss, example and translation', () => {
+  const entries = readFileSync('tools/common-entries.tsv', 'utf8').trimEnd().split('\n')
+  const seen = new Set()
+  let previous = 0
+  for (const row of entries) {
+    const [rank, term, method, ...pairs] = row.split('\t')
+    assert.ok(Number(rank) > previous && /^[a-z]+$/.test(term) && !seen.has(term), term)
+    previous = Number(rank)
+    seen.add(term)
+    assert.ok(['linked', 'manual'].includes(method) && pairs.length > 0)
+    for (const item of pairs) {
+      const [tag, gloss, en, ko] = item.split('|')
+      const ref = en.startsWith('@') ? data.pairsById.get(en.slice(1)) : undefined
+      assert.ok(tag !== '?' && /[가-힣]/.test(gloss) && /[a-z]/i.test(ref?.example || en) &&
+        /[가-힣]/.test(ref?.translation || ko || ''), term)
+    }
+    const { senses } = lookupFor(term, [], data)
+    const first = senses[0]
+    assert.ok(first && first.part !== '기타' && /[가-힣]/.test(first.meaning) &&
+      /[a-z]/i.test(first.example) && /[가-힣]/.test(first.translation), term)
+    const options = senses.flatMap(s => splitMeanings(s.meaning).map(g => s.part + '\t' + g))
+    assert.equal(new Set(options).size, options.length, term)
+  }
+  assert.equal(seen.size, 10000)
+  for (const word of ['two', 'plant', 'material', 'book', 'charge', 'adapt', 'above']) assert.ok(seen.has(word))
+})
+
+test('picking one gloss per part preserves both pairs and grades only the selected meanings', () => {
+  const { senses } = lookupFor('material', [], data)
+  const groups = meaningGroups(senses)
+  const keys = groups.flatMap((group, i) => group.choices.map((_, j) => i + '-' + j))
+  assert.deepEqual(chosenSenses(groups, new Set()), [])
+  assert.deepEqual(chosenSenses(groups, new Set(keys)), senses)
+  const picked = chosenSenses(groups, new Set(['0-1', '2-1']))
+  assert.deepEqual(picked.map(s => [s.part, s.meaning]), [['명사', '물질'], ['형용사', '물질의']])
+  assert.equal(picked[0].example, senses[0].example)
+  assert.equal(picked[1].translation, senses[2].translation)
+  assert.equal(senses[0].meaning, '재료, 물질, 원료')
+  const word = withSenses({ id: 'chosen', term: 'material', bookId: 'test', phonetic: '',
+    known: true, wrong: false, starred: true }, picked)
+  const saved = parseLibrary(JSON.stringify({ ...emptyLibrary(), books: [{id:'test', name:'test', color:0}], words:[word] }))
+  const [q] = questionsFor(saved.words, saved.words, 1, { format:'typing', target:'meaning' })
+  for (const answer of ['물질', '물질의']) assert.ok(isCorrect(q, answer))
+  for (const answer of ['재료', '자료', '물질적인']) assert.equal(isCorrect(q, answer), false)
+  const more = { phonetic: '', senses: chosenSenses(groups, new Set(['1-0'])) }
+  const merged = enrichWord(saved.words[0], more)
+  assert.equal(merged.id, 'chosen')
+  assert.ok(merged.known && merged.starred && merged.senses.length === 3)
+  assert.equal(enrichWord(merged, more), merged)
+})
+
+test('selection can distinguish identical glosses and recombine a partial group in source order', () => {
+  const groups = meaningGroups([
+    { part: '명사', meaning: '달리기, 경주, 질주', example: 'A short race.', translation: '짧은 경주.' },
+    { part: '동사', meaning: '달리기', example: '', translation: '' },
+  ])
+  const picked = chosenSenses(groups, new Set(['0-2','0-0']))
+  assert.deepEqual(picked, [{ ...groups[0].sense, meaning: '달리기, 질주' }])
+  assert.equal(chosenSenses(groups, new Set(['1-0']))[0].part, '동사')
+})
+
+test('short spellings and different parts of speech keep distinct examples', () => {
+  const note = combine('note', data).senses
+  assert.ok(note.some(s => s.part === '동사' && /유의하다/.test(s.meaning)))
+  for (const sense of note) assert.match(sense.example, /\bnote\b/i)
+  const turn = combine('turn', data).senses
+  assert.ok(turn.some(s => s.part === '동사' && /Turn left/.test(s.example)))
+  assert.ok(turn.some(s => s.part === '명사' && /your turn/.test(s.example)))
+  const wet = combine('wet', data).senses
+  assert.ok(wet.some(s => s.part === '형용사' && /are wet/.test(s.example)))
+  assert.ok(wet.some(s => s.part === '동사' && /Wet the cloth/.test(s.example)))
+})
+
+test('removing duplicate glosses cannot move a running example to the flow of water', () => {
+  const actual = combine('run', data).senses
+  const flow = actual.find(s => s.meaning === '흐르다')
+  assert.match(flow.translation, /흐른다/)
+  const overlap = parseData(raw, 'run\t\tv|뛰다, 흐르다|Run fast!|빨리 뛰어!')
+  const remaining = combine('run', overlap).senses.find(s => s.meaning === '흐르다')
+  assert.equal(remaining.example, '')
+  assert.equal(remaining.translation, '')
+})
 
 test('public Korean vocabulary is available without a notebook, including all parts and examples', () => {
   const entry = lookupFor('plant', [], data)

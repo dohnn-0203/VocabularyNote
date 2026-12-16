@@ -9,6 +9,46 @@ linked some inflections and examples, and added corrections and original example
 A reference beginning with @ points to an English sentence ID in dictionary.tsv.
 The referenced Tatoeba sentences retain their original licenses and attribution below.
 
+자주 쓰는 단어 10,000개
+The curated selection in tools/common-entries.tsv and its adaptation in
+lexicon/ko.tsv are shared under CC BY-SA 4.0, except referenced Tatoeba text
+which remains under CC BY 2.0 FR. VocaNote filtered and ranked lemmas,
+normalized punctuation, added original glosses and examples, and matched
+examples to meanings using word forms, Korean text and sentence similarity.
+The example pairs are drawn from the dictionaries below and these sources.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Shiberu English Word Frequency List 2026 by Shiberu, CC BY-SA 4.0.
+https://shiberu.app/english-frequency-list
+https://shiberu.app/data/frequency/en-frequency-2026.tsv
+The ranks are from the source list. Only selected headwords are included.
+
+English Wiktionary contributors, Korean headwords and usage examples
+via Wiktextract by Tatu Ylönen and contributors, CC BY-SA 4.0.
+https://en.wiktionary.org/
+https://kaikki.org/dictionary/Korean/index.html
+https://kaikki.org/dictionary/Korean/kaikki.org-dictionary-Korean.jsonl
+
+Korean Parallel Corpora, Korean-English news, CC BY-SA 3.0.
+Jungyeul Park, Jeen-Pyo Hong and Jeong-Won Cha (2016).
+Korean Language Resources for Everyone. PACLIC 30, Seoul, Korea.
+https://aclanthology.org/Y16-2002/
+https://github.com/jungyeul/korean-parallel-corpora/tree/a1fb53dc5216f3a2d07d973456d8921ed23c88c6/korean-english-news-v1
+https://creativecommons.org/licenses/by-sa/3.0/
+
+English and Korean Wikipedia contributors, via WikiMatrix v1 and OPUS,
+CC BY-SA 4.0. Holger Schwenk, Vishrav Chaudhary, Shuo Sun, Hongyu Gong
+and Paco Guzman, WikiMatrix: Mining 135M Parallel Sentences in 1620
+Language Pairs from Wikipedia, arXiv, July 11 2019.
+https://en.wikipedia.org/  https://ko.wikipedia.org/
+https://opus.nlpl.eu/datasets/WikiMatrix
+https://object.pouta.csc.fi/OPUS-WikiMatrix/v1/moses/en-ko.txt.zip
+https://arxiv.org/abs/1907.05791
+
+The offline selection process used the multilingual sentence similarity
+model below. No model files are distributed or required to run VocaNote.
+https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2
+
 ko.jsonl
 Korean Wiktionary contributors, CC BY-SA 4.0. English entries from the
 2026-12-01 dump extracted via Wiktextract by Tatu Ylönen and contributors.

@@ -8,6 +8,7 @@ import { clean, combineDetails, examplesFor, findMatches, isEnglish, isKorean, l
 import { forgetLookups, lookupOnline, type Result } from './online'
 import { SearchBox } from './SearchBox'
 import { Definitions, Examples } from './Definitions'
+import { CollectMeanings } from './SensePicker'
 import './dictionary.css'
 
 type Props = {
@@ -81,12 +82,8 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
       </div>
       {related('기본형', roots)}
       {saved.some(w => w.originalMeaning !== undefined) && <p className="dict-fineprint">내 단어장에 정리한 뜻을 먼저 표시해요.</p>}
-      {entry.senses.length > 1 && <div className="dict-collect">
-        <h3>한국어 뜻</h3>
-        <button className="btn primary" onClick={() => onAdd({ term, phonetic, ...primary[0], senses: primary })}>
-          전체 뜻 담기 ({primary.length})
-        </button>
-      </div>}
+      <CollectMeanings term={term} senses={entry.senses}
+        add={senses => onAdd({ term, phonetic, ...senses[0], senses })} />
       {entry.senses.length > 0 ? <Definitions senses={entry.senses} {...actions} /> :
         <p className="dict-fineprint">등록된 한국어 뜻이 없어요. 담을 때 직접 뜻을 입력할 수 있어요.</p>}
       {related('유의어', entry.synonyms)}

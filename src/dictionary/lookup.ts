@@ -1,6 +1,6 @@
 import { curated, type Entry, type Sense } from './curated.ts'
 import { spelling, includesSense, mergeSenses } from '../senses.ts'
-import { sensesOf, type Word } from '../model.ts'
+import { sensesOf, splitMeanings, type Word } from '../model.ts'
 import { decodeSense, extendIndex, readPack, type Detail } from './lexicon.ts'
 
 export const clean = spelling
@@ -135,15 +135,33 @@ export function parseResponse(value: unknown, word: string): Extra {
   return result
 }
 
+// A gloss can recur in overlapping synonym groups. Offer it once per part.
+function additionalSenses(existing: Sense[], incoming: Sense[]) {
+  const key = (part: string, gloss: string) => part + '\t' + clean(gloss)
+  const seen = new Set(existing.flatMap(row => splitMeanings(row.meaning).map(g => key(row.part, g))))
+  return incoming.flatMap(row => {
+    const glosses = splitMeanings(row.meaning)
+    const fresh = glosses.filter(gloss => {
+      const id = key(row.part, gloss)
+      if (seen.has(id)) return false
+      seen.add(id)
+      return true
+    })
+    if (!fresh.length) return []
+    if (fresh.length === glosses.length) return [row]
+    // A removed gloss may have been the only one illustrated by the sentence.
+    // Keep the example only if its translation supports a remaining gloss.
+    const supported = fresh.some(gloss => row.translation.includes(gloss))
+    return [{ ...row, meaning: fresh.join(', '), ...(supported ? {} : { example: '', translation: '' }) }]
+  })
+}
+
 export function combine(term: string, data?: Data, extra?: Extra): Entry {
   const local = curated.get(term)
   const [meaning, ipa, part, ...packed] = data?.index.get(term) ?? []
   const senses = (local?.senses ?? []).map(s => ({ ...s }))
   if (packed.length) {
-    for (const row of packed) {
-      const sense = decodeSense(row, data?.pairsById)
-      if (!includesSense(senses, sense)) senses.push(sense)
-    }
+    senses.push(...additionalSenses(senses, packed.map(row => decodeSense(row, data?.pairsById))))
   } else if (!local && meaning) {
     const online = extra?.senses.find(s => s.meaning === meaning && (part === '기타' || s.part === part))
     const inferred = extra?.parts.length === 1 ? extra.parts[0] : '기타'
@@ -182,7 +200,7 @@ export function lookupFor(term: string, saved: Word[], data?: Data, extra?: Extr
   const senses = mergeSenses([], reviewed.flatMap(sensesOf))
   const additions = entry.senses.filter(s => s.part !== '기타')
   return { ...entry, phonetic: reviewed[0].phonetic || entry.phonetic,
-    senses: mergeSenses(senses, additions.filter(s => !includesSense(senses, s))) }
+    senses: mergeSenses(senses, additionalSenses(senses, additions)) }
 }
 
 export function combineDetails(local?: Detail, online?: Extra): Extra {

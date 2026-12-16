@@ -321,6 +321,46 @@ def merge_rows(rows, pairs, english, parts):
     return results
 
 
+def learner_entries():
+    """Pinned selections from public corpora. Never infer missing translations at runtime."""
+    entries = {}
+    previous = 0
+    for line in Path(__file__).with_name('common-entries.tsv').read_text('utf8').splitlines():
+        rank, term, mode, *rows = line.split('\t')
+        if (int(rank) <= previous or not valid(term) or term in entries or not rows
+                or mode not in ('manual', 'linked')):
+            raise ValueError('Invalid learner entry: ' + term)
+        entries[term] = mode, rows
+        previous = int(rank)
+    if len(entries) != 10_000:
+        raise ValueError('Expected 10,000 distinct learner headwords')
+    return entries
+
+
+def prioritize(earlier, selected):
+    mode, examples = selected
+    if mode == 'manual':
+        return examples
+    # Preserve other parts of speech and secondary senses, while keeping a single
+    # bilingual example per definition and a single occurrence of each gloss per POS.
+    result, seen, used = [], defaultdict(set), set()
+    for row in examples + earlier:
+        tag, meaning, *pair = row.split('|')
+        if tag == '?':
+            continue
+        glosses = [g for g in meaning.split(', ') if g not in seen[tag]]
+        if not glosses:
+            continue
+        seen[tag].update(glosses)
+        if pair:
+            if pair[0] in used or len(glosses) != len(meaning.split(', ')):
+                pair = []
+            else:
+                used.add(pair[0])
+        result.append('|'.join([tag, ', '.join(glosses), *pair]))
+    return result
+
+
 def build(source, out):
     for name, digest in SOURCES.items():
         if sha256((source / name).read_bytes()).hexdigest() != digest:
@@ -343,6 +383,7 @@ def build(source, out):
     for row in source_file.read_text(encoding='utf8').splitlines():
         word, part, gloss, text, translation = row.split('\t')
         basics[word].append((part, gloss, text, translation))
+    learners = learner_entries()
     bilingual = []
     english = defaultdict(list)
     roots = defaultdict(list)
@@ -350,7 +391,7 @@ def build(source, out):
         for root in sorted(lemmas):
             if root in ko or root in sd:
                 roots[surface].append(root)
-    for word in sorted(wn[0].keys() | sd.keys() | ko.keys() | original.keys() | roots.keys() | basics.keys()):
+    for word in sorted(wn[0].keys() | sd.keys() | ko.keys() | original.keys() | roots.keys() | basics.keys() | learners.keys()):
         senses, syn, ant = english_rows(word, wn, forms)
         sound = wn[4].get(word) or sd_ipa.get(word) or us.get(word) or kr_ipa.get(word, '')
         if len(sound) > 90 or UNSAFE.search(sound):
@@ -389,12 +430,14 @@ def build(source, out):
             rows = [(pos or '?', gloss, '', '')]
         if word in basics:
             rows = basics[word]
-        if not rows:
+        if not rows and word not in learners:
             continue
         # A corroborated old gloss is a useful tie-breaker for very polysemous terms.
         if word not in basics:
             rows.sort(key=lambda r: 0 if gloss and gloss in r[1].split(', ') else 1)
         values = merge_rows(rows, parallel.get(word, ()), senses, parts)
+        if word in learners:
+            values = prioritize(values, learners[word])
         if values:
             bilingual.append('\t'.join([word, sound or old_ipa, *values]))
     out.mkdir(exist_ok=True)
