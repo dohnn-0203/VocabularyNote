@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { lexicons } from './lexicon-assets.mjs'
 
 // Package the same Vite build into a double-clickable copy with no server dependencies.
 const read = path => readFileSync(path, 'utf8')
@@ -45,6 +46,8 @@ const result = html
   .replace(styleTag[0], () => '<style>' + css + '</style>')
   .replace(scriptTag[0], () => '<script type="application/json" id="offline-dictionary">' +
     JSON.stringify(read('public/dictionary.tsv')).replaceAll('<', '\\u003c') + '</script>' +
+    lexicons.map(name => '<script type="application/json" id="offline-' + name + '">' +
+      JSON.stringify(read('dist/lexicon/' + name + '.tsv')).replaceAll('<', '\\u003c') + '</script>').join('') +
     '<script type="application/json" id="offline-ocr">' +
     JSON.stringify(worker).replaceAll('<', '\\u003c') + '</script>' +
     '<script type="module">' + selfContained + '</script>')

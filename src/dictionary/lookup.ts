@@ -1,6 +1,7 @@
 import { curated, type Entry, type Sense } from './curated.ts'
 import { spelling, includesSense, mergeSenses } from '../senses.ts'
 import { sensesOf, type Word } from '../model.ts'
+import { decodeSense, extendIndex, readPack, type Detail } from './lexicon.ts'
 
 export const clean = spelling
 export const isEnglish = (q: string) => q.length <= 100 && /^[a-z]+(?:[ '-][a-z]+)*$/.test(q)
@@ -11,7 +12,7 @@ const parts = new Map(Object.entries({
 }))
 const partName = (name: string) => parts.get(name) ?? '기타'
 export type Pair = { example: string, translation: string, enId: string, enAuthor: string, koId: string, koAuthor: string }
-export function parseData(text: string) {
+export function parseData(text: string, supplement = '') {
   const [entries, pairs] = text.replaceAll('\r', '').trim().split('\n\n')
   if (!pairs) throw Error('Missing sentence pairs')
   const index = new Map<string, string[]>()
@@ -24,16 +25,15 @@ export function parseData(text: string) {
     const [example, translation, enId, enAuthor, koId, koAuthor] = row.split('\t')
     return { example, translation, enId, enAuthor, koId, koAuthor }
   })
-  return { index, sentences }
+  if (supplement) extendIndex(index, supplement.replaceAll('\r', ''), curated)
+  return { index, sentences, pairsById: new Map(sentences.map(pair => [pair.enId, pair])),
+    pairsByExample: new Map(sentences.map(pair => [pair.example, pair])), expanded: !!supplement }
 }
 export type Data = ReturnType<typeof parseData>
 let data: Promise<Data> | undefined
 async function readData() {
-  const inline = document.getElementById('offline-dictionary')
-  if (inline?.textContent) return parseData(JSON.parse(inline.textContent))
-  const response = await fetch('./dictionary.tsv', { mode: 'same-origin', credentials: 'omit' })
-  if (!response.ok) throw Error('Dictionary unavailable')
-  return parseData(await response.text())
+  const [base, supplement] = await Promise.all([readPack('dictionary'), readPack('ko').catch(() => '')])
+  return parseData(base, supplement)
 }
 export function loadData() {
   return data ??= readData().catch(error => { data = undefined; throw error })
@@ -45,8 +45,9 @@ export function findMatches(data: Data, query: string, limit: number) {
   if (!query || (!korean && !/^[a-z '-]+$/.test(query))) return []
   for (const [word, [meaning]] of data.index) {
     if (korean) {
+      if (!meaning.includes(query)) continue
       if (meaning.split(/,\s*/).includes(query)) matches.push(word)
-      else if (more.length < limit && meaning.includes(query)) more.push(word)
+      else if (more.length < limit) more.push(word)
     } else if (word.startsWith(query)) {
       if (word === query) matches.unshift(word)
       else matches.push(word)
@@ -55,6 +56,15 @@ export function findMatches(data: Data, query: string, limit: number) {
   }
   if (!korean && data.index.has(query) && !matches.includes(query)) matches.unshift(query)
   return [...matches, ...more].slice(0, limit)
+}
+
+// Keep the matching gloss visible even when a phone truncates long previews.
+export function previewMeaning(data: Data, word: string, query: string) {
+  const meaning = data.index.get(word)?.[0] ?? ''
+  if (!isKorean(query)) return meaning
+  const glosses = meaning.split(/,\s*/)
+  const match = glosses.find(g => g === query) ?? glosses.find(g => g.includes(query))
+  return match ? [match, ...glosses.filter(g => g !== match)].join(', ') : meaning
 }
 
 export function examplesFor(data: Data, word: string) {
@@ -127,12 +137,24 @@ export function parseResponse(value: unknown, word: string): Extra {
 
 export function combine(term: string, data?: Data, extra?: Extra): Entry {
   const local = curated.get(term)
-  const [meaning, ipa, part] = data?.index.get(term) ?? []
+  const [meaning, ipa, part, ...packed] = data?.index.get(term) ?? []
   const senses = (local?.senses ?? []).map(s => ({ ...s }))
-  if (!local && meaning) {
+  if (packed.length) {
+    for (const row of packed) {
+      const sense = decodeSense(row, data?.pairsById)
+      if (!includesSense(senses, sense)) senses.push(sense)
+    }
+  } else if (!local && meaning) {
     const online = extra?.senses.find(s => s.meaning === meaning && (part === '기타' || s.part === part))
     const inferred = extra?.parts.length === 1 ? extra.parts[0] : '기타'
     senses.push(online ? { ...online } : { meaning, part: part === '기타' ? inferred : part, example: '', translation: '' })
+  }
+  if (packed.length && extra) {
+    for (const sense of senses) {
+      if (sense.part !== '기타') continue
+      const match = extra.senses.find(row => row.meaning === sense.meaning)
+      sense.part = match?.part ?? (extra.parts.length === 1 ? extra.parts[0] : '기타')
+    }
   }
   for (const sense of extra?.senses ?? []) {
     if (!includesSense(senses, sense)) senses.push({ ...sense })
@@ -147,19 +169,34 @@ export function combine(term: string, data?: Data, extra?: Extra): Entry {
   const related = (field: 'synonyms' | 'antonyms') =>
     [...new Set([...(local?.[field] ?? []), ...(extra?.[field] ?? [])])].slice(0, 10)
   return {
-    senses, phonetic: local?.phonetic || extra?.phonetic || ipa || '',
+    senses, phonetic: local?.phonetic || ipa || extra?.phonetic || '',
     synonyms: related('synonyms'), antonyms: related('antonyms'),
   }
 }
 
-// Reviewed personal entries supersede the single unverified local gloss for this
-// account only. Keep additional online parts and meanings available separately.
+// Show this account's reviewed senses first. Public additions never modify saved words.
 export function lookupFor(term: string, saved: Word[], data?: Data, extra?: Extra) {
   const entry = combine(term, data, extra)
   const reviewed = saved.filter(w => w.originalMeaning !== undefined && w.senses)
   if (!reviewed.length) return entry
   const senses = mergeSenses([], reviewed.flatMap(sensesOf))
-  const additions = [...(curated.get(term)?.senses ?? []), ...(extra?.senses ?? [])]
+  const additions = entry.senses.filter(s => s.part !== '기타')
   return { ...entry, phonetic: reviewed[0].phonetic || entry.phonetic,
     senses: mergeSenses(senses, additions.filter(s => !includesSense(senses, s))) }
+}
+
+export function combineDetails(local?: Detail, online?: Extra): Extra {
+  const english = [...(local?.english ?? [])]
+  const seen = new Set(english.map(s => s.part + clean(s.meaning)))
+  for (const row of online?.english ?? []) {
+    const key = row.part + clean(row.meaning)
+    if (!seen.has(key)) { seen.add(key); english.push(row) }
+  }
+  const union = (field: 'synonyms' | 'antonyms') =>
+    [...new Set([...(local?.[field] ?? []), ...(online?.[field] ?? [])])]
+  return {
+    senses: online?.senses ?? [], english, synonyms: union('synonyms'), antonyms: union('antonyms'),
+    phonetic: local?.phonetic || online?.phonetic || '',
+    parts: [...new Set([...english.map(s => s.part), ...(online?.parts ?? [])])],
+  }
 }

@@ -1,5 +1,47 @@
 VocaNote 영한사전 자료 출처
 
+확장 사전 자료와 변경 내역
+The adapted word lists in lexicon/*.tsv are distributed under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+VocaNote selected and normalized headwords, English definitions, Korean glosses,
+pronunciations, lexical relations and examples, grouped senses by part of speech,
+linked some inflections and examples, and added corrections and original examples.
+A reference beginning with @ points to an English sentence ID in dictionary.tsv.
+The referenced Tatoeba sentences retain their original licenses and attribution below.
+
+ko.jsonl
+Korean Wiktionary contributors, CC BY-SA 4.0. English entries from the
+2026-12-01 dump extracted via Wiktextract by Tatu Ylönen and contributors.
+https://ko.wiktionary.org/
+https://kaikki.org/kowiktionary/%EC%98%81%EC%96%B4/index.html
+https://kaikki.org/kowiktionary/%EC%98%81%EC%96%B4/kaikki.org-dictionary-%EC%98%81%EC%96%B4.jsonl
+https://github.com/tatuylonen/wiktextract
+https://creativecommons.org/licenses/by-sa/4.0/
+
+en-ko.zip
+English to Korean, KOReader Dicts by DanielGregorini, CC BY-SA 4.0.
+Based on Princeton University WordNet 3.0 and English Wiktionary
+contributors via Kaikki.org (Wiktextract).
+https://danielgregorini.github.io/koreader-dicts/en/en-ko/
+https://github.com/DanielGregorini/koreader-dicts/releases/latest/download/en-ko.zip
+https://en.wiktionary.org/
+https://creativecommons.org/licenses/by-sa/4.0/
+
+wordnet.xml.gz
+Open English Wordnet 2026, Open English Wordnet Community, CC BY 4.0.
+Derived from Princeton WordNet. The Princeton license appears below.
+https://en-word.net/downloads
+https://en-word.net/downloads/english-wordnet-2026.xml.gz
+https://creativecommons.org/licenses/by/4.0/
+John P. McCrae, Alexandre Rademaker, Francis Bond, Ewa Rudnicka and
+Christiane Fellbaum (2019). English WordNet 2019 – An Open-Source WordNet
+for English. In Proceedings of the 10th Global WordNet Conference (GWC 2019),
+Wrocław. https://aclanthology.org/2019.gwc-1.31/
+
+ipa.txt
+US English pronunciations from ipa-dict by dohliam, MIT (license below).
+https://raw.githubusercontent.com/open-dict-data/ipa-dict/master/data/en_US.txt
+
 한국어 뜻과 발음 기호
 Open English-Korean Dictionary by the LexiSnap project team and contributors.
 https://github.com/jhseo1211/open-english-korean-dict/tree/92cbfe63deee1ccead2c42677027d8b4a305b2c7
@@ -98,3 +140,35 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+WordNet Release 3.0
+
+This software and database is being provided to you, the LICENSEE, by
+Princeton University under the following license.  By obtaining, using
+and/or copying this software and database, you agree that you have
+read, understood, and will comply with these terms and conditions.:
+
+Permission to use, copy, modify and distribute this software and
+database and its documentation for any purpose and without fee or
+royalty is hereby granted, provided that you agree to comply with
+the following copyright notice and statements, including the disclaimer,
+and that the same appear on ALL copies of the software, database and
+documentation, including modifications that you make for internal
+use or for distribution.
+
+WordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.
+
+THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-
+ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT
+INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR
+OTHER RIGHTS.
+
+The name of Princeton University or Princeton may not be used in
+advertising or publicity pertaining to distribution of the software
+and/or database.  Title to copyright in this software, database and
+any associated documentation shall at all times remain with
+Princeton University and LICENSEE agrees to preserve same.

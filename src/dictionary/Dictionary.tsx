@@ -3,7 +3,8 @@ import { ArrowRight, ChevronRight, Clock3, SearchX, Sparkles, Star, X } from 'lu
 import { type Library } from '../model'
 import { Speaker } from '../ui'
 import type { WordPreset } from '../Editors'
-import { clean, examplesFor, findMatches, isEnglish, isKorean, loadData, lookupFor, type Data } from './lookup'
+import { loadDetail, type Detail } from './lexicon'
+import { clean, combineDetails, examplesFor, findMatches, isEnglish, isKorean, loadData, lookupFor, previewMeaning, type Data } from './lookup'
 import { forgetLookups, lookupOnline, type Result } from './online'
 import { SearchBox } from './SearchBox'
 import { Definitions, Examples } from './Definitions'
@@ -26,26 +27,46 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
   data?: Data, featured: boolean,
 }) {
   const [online, setOnline] = useState<Result>()
+  const [detail, setDetail] = useState<Detail>()
+  const [loaded, setLoaded] = useState(featured)
+  const [missing, setMissing] = useState(false)
+  const [requested, setRequested] = useState(false)
+  const fallback = !data?.index.has(term)
+  const allowOnline = location.protocol !== 'file:' && !new URLSearchParams(location.search).has('offline')
+  const queryOnline = allowOnline && !featured && (fallback || requested)
   useEffect(() => {
     if (featured) return
     let active = true
-    void lookupOnline(term).then(result => { if (active) setOnline(result) })
+    void loadDetail(term).then(value => {
+      if (active) { setDetail(value); setLoaded(true) }
+    }, () => {
+      if (active) { setMissing(true); setLoaded(true) }
+    })
     return () => { active = false }
   }, [term, featured])
+  useEffect(() => {
+    if (!queryOnline) return
+    let active = true
+    void lookupOnline(term).then(result => { if (active) setOnline(result) })
+    return () => { active = false }
+  }, [term, queryOnline])
   const saved = lib.words.filter(w => clean(w.term) === term)
-  const entry = lookupFor(term, saved, data, online?.extra)
-  const examples = useMemo(() => data && !featured ? examplesFor(data, term) : [], [data, term, featured])
-  const english = online?.extra?.english ?? []
+  const extra = combineDetails(detail, online?.extra)
+  const entry = lookupFor(term, saved, data, extra)
+  const general = useMemo(() => data && !featured ? examplesFor(data, term) : [], [data, term, featured])
+  const examples = general.filter(pair => !entry.senses.some(sense => sense.example === pair.example))
+  const english = extra.english
   const phonetic = saved.find(w => w.phonetic)?.phonetic || entry.phonetic
-  const actions = { saved, term, onAdd, phonetic }
+  const actions = { saved, term, onAdd, phonetic, pairs: data?.pairsByExample }
   const hasMeanings = entry.senses.length > 0 || english.length > 0
-  const pending = !featured && !online
+  const pending = queryOnline && !online
+  const roots = detail?.roots ?? []
   const related = (label: string, items: string[]) => items.length > 0 && <div className="dict-related">
     <b>{label}</b><div>{items.map(word => <button key={word} onClick={() => onTerm(word)}>{word}</button>)}</div>
   </div>
   const primary = entry.senses.length ? entry.senses : english
   return <>
-    {(hasMeanings || examples.length > 0) && <section className="panel dict-block dict-results">
+    {(hasMeanings || examples.length > 0 || roots.length > 0) && <section className="panel dict-block dict-results">
       {featured && <div className="dict-featured"><Sparkles size={17} />오늘의 단어</div>}
       <div className="dict-head">
         <h2 lang="en">{term}</h2>
@@ -58,9 +79,10 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
         <Speaker key={term + 'us'} text={term} caption="미국" label={term + ' 미국식 발음 듣기'} />
         <Speaker key={term + 'uk'} text={term} caption="영국" lang="en-GB" label={term + ' 영국식 발음 듣기'} />
       </div>
+      {related('기본형', roots)}
       {saved.some(w => w.originalMeaning !== undefined) && <p className="dict-fineprint">내 단어장에 정리한 뜻을 먼저 표시해요.</p>}
-      {primary.length > 1 && <div className="dict-collect">
-        <h3>{entry.senses.length ? '한국어 뜻' : '영영 풀이'}</h3>
+      {entry.senses.length > 1 && <div className="dict-collect">
+        <h3>한국어 뜻</h3>
         <button className="btn primary" onClick={() => onAdd({ term, phonetic, ...primary[0], senses: primary })}>
           전체 뜻 담기 ({primary.length})
         </button>
@@ -70,11 +92,16 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
       {related('유의어', entry.synonyms)}
       {related('반의어', entry.antonyms)}
     </section>}
+    {!loaded && <p className="dict-status" role="status">영영 풀이를 불러오고 있어요…</p>}
+    {missing && <p className="dict-status" role="status">영영 자료를 불러오지 못했어요. 다른 사전 자료는 계속 볼 수 있어요.</p>}
+    {!featured && allowOnline && !queryOnline && <button className="btn dict-online" onClick={() => setRequested(true)}>
+      온라인 사전에서 더 찾기 <ArrowRight size={16} />
+    </button>}
     {pending && <p className="dict-status" role="status">온라인 사전에서 더 찾아보고 있어요…</p>}
     {online?.state === 'limited' && <p className="dict-status" role="status">무료 조회 한도에 도달했어요. 추가 요청을 멈추고 기기 사전만 사용해요.</p>}
     {online?.state === 'offline' && <p className="dict-status" role="status">기기 사전에서 찾은 내용만 표시해요.</p>}
     {online?.state === 'blocked' && <p className="dict-status" role="status">무료 사용량을 확인할 수 없어 기기 사전만 사용해요.</p>}
-    {!pending && !hasMeanings && !examples.length && <div className="panel dict-empty">
+    {loaded && !pending && !hasMeanings && !examples.length && !roots.length && <div className="panel dict-empty">
       <SearchX size={30} /><h2>‘{term}’ 검색 결과가 없어요.</h2>
       <p>철자를 확인하거나 단어의 기본형으로 검색해 보세요.</p>
       <button className="btn" onClick={() => onAdd({ term, phonetic: '', part: '기타', meaning: '', example: '', translation: '' })}>직접 단어 추가</button>
@@ -83,7 +110,7 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
       onAdd({term, phonetic, part: primary[0]?.part ?? '기타',
         meaning: primary[0]?.meaning ?? '', example, translation, options: primary})} />}
     {english.length > 0 && <section className="panel dict-block">
-      <h3>영영 풀이</h3><Definitions senses={english} english {...actions} />
+      <h3>영영 풀이</h3><Definitions senses={english} english {...actions} korean={entry.senses} />
     </section>}
   </>
 }
@@ -126,13 +153,14 @@ export function Dictionary({ term: value, onTerm, temporary, ...props }: Props) 
         <button aria-label={item + ' 검색 기록 삭제'} onClick={() => setRecent(recent.filter(q => q !== item))}><X size={13} /></button></span>)}</div>
       <button onClick={() => { forgetLookups(); setRecent([]) }}>전체 삭제</button>
     </div>}
+    {data && !data.expanded && <p className="dict-status" role="status">확장 사전을 불러오지 못해 기본 자료만 표시해요. 새로고침하면 다시 시도해요.</p>}
     {failed && <p className="dict-status" role="status">기기 사전을 불러오지 못했어요. 페이지를 새로고침해 주세요.</p>}
     {!data && !failed ? <p className="dict-status" role="status">사전을 준비하고 있어요…</p> :
       isKorean(term) ? <section className="panel dict-block">
         <h2 className="dict-matches">‘{term}’의 영어 표현</h2>
         {!matches.length && <p>일치하는 뜻이 없어요. 더 짧은 단어로 찾아보세요.</p>}
         {matches.map(word => <button key={word} className="dict-match" onClick={() => choose(word)}>
-          <strong>{word}</strong><span>{data!.index.get(word)?.[0]}</span><ChevronRight size={17} />
+          <strong>{word}</strong><span>{previewMeaning(data!, word, term)}</span><ChevronRight size={17} />
         </button>)}
       </section> : isEnglish(selected) ?
       <SearchResult key={(term ? 'query-' : 'today-') + selected} {...props} data={data} term={selected} onTerm={choose} featured={!term} />
@@ -144,6 +172,8 @@ export function Dictionary({ term: value, onTerm, temporary, ...props }: Props) 
     </section>}
     <footer className="dict-footer">
       <a href="https://github.com/jhseo1211/open-english-korean-dict" target="_blank" rel="noreferrer">Open English-Korean Dictionary</a>
+      <a href="https://kaikki.org/kowiktionary/" target="_blank" rel="noreferrer">한국어 위키낱말사전</a>
+      <a href="https://en-word.net/" target="_blank" rel="noreferrer">Open English Wordnet</a>
       <a href="https://freedictionaryapi.com/" target="_blank" rel="noreferrer">FreeDictionaryAPI.com</a>
       <a href={'https://en.wiktionary.org/wiki/' + (isEnglish(selected) ? encodeURIComponent(selected.replaceAll(' ', '_')) : '')} target="_blank" rel="noreferrer">Wiktionary</a>
       <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>

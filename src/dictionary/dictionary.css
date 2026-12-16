@@ -21,10 +21,10 @@
 .dict-match + .dict-match { border-top: 1px solid var(--line); border-radius: 0 }
 .dict-matches { font-size: 20px; margin-bottom: 14px }
 .dict-recent { display: flex; gap: 13px; align-items: center; padding: 0 3px; color: #737b91; margin-block: 14px }
-.dict-recent h2, .dict-recent > button { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 575; white-space: nowrap }
+.dict-recent h2, .dict-recent > button { display: flex; flex: none; align-items: center; gap: 6px; font-size: 13px; font-weight: 575; white-space: nowrap }
 .dict-recent > button { font-weight: 500; margin-left: auto; height: 33px }
-.dict-recent > div { display: flex; overflow-x: auto; gap: 8px; scrollbar-width: thin }
-.dict-recent span { white-space: nowrap; display: flex; background: white; border-radius: 18px; border: 1px solid #e2e4ef; color: #49526a; font-size: 14px }
+.dict-recent > div { display: flex; flex: 1; min-width: 0; overflow-x: auto; gap: 8px; scrollbar-width: thin }
+.dict-recent span { white-space: nowrap; display: flex; flex: none; background: white; border-radius: 18px; border: 1px solid #e2e4ef; color: #49526a; font-size: 14px }
 .dict-recent span button:first-child { padding: 5px 1px 5px 12px; max-width: 180px; overflow: hidden; text-overflow: ellipsis }
 .dict-recent span button:last-child { padding: 6px 9px 6px 5px; color: #9299ac }
 .dict-recent button:hover, .pair-bottom button:hover { color: var(--purple) }
@@ -52,7 +52,7 @@
 .dict-number { font-size: 16px; color: #7360ed; font-weight: 690 }
 .dict-example { margin-top: 5px; margin-left: 26px; color: #7a8196; font-size: 14px; line-height: 1.55 }
 .dict-example > div { display: flex; align-items: center; gap: 9px }
-.dict-example .example { font-size: 16px; color: #4d556c; letter-spacing: -.005em; font-weight: 455 }
+.dict-example .example { min-width: 0; font-size: 16px; color: #4d556c; letter-spacing: -.005em; font-weight: 455 }
 .dict-example .example strong { font-weight: 655 }
 .dict-example .speaker { color: #888fa5; background: transparent; width: 26px; height: 27px }
 .dict-example p { margin-top: 2px; color: #70788d }
@@ -82,6 +82,13 @@
 .pair-bottom small { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere }
 .pair-bottom button { font-size: 13px; font-weight: 610; color: var(--accent); min-height: 31px; margin-left: auto }
 .dict-status, .dict-empty { text-align: center; font-size: 14px; color: #646b82; word-break: keep-all }
+.dictionary .dict-online { color: var(--accent); font-size: 14px; width: 100%; min-height: 42px }
+.dict-parts { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 12px }
+.dict-parts button { padding: 7px 12px; font-size: 14px; background: #f3f4f9; color: #606781; border-radius: 9px; font-weight: 570 }
+.dict-parts button[aria-pressed=true] { background: #edeaff; color: #5543cf; box-shadow: inset 0 0 0 1px #d5ceff }
+.dict-block .dict-example .pair-bottom { justify-content: flex-start; padding-top: 6px; margin: 0 }
+.dict-block .dict-example .pair-bottom small { flex-wrap: wrap }
+.dict-block .dict-related button { overflow-wrap: anywhere; text-align: left }
 .dict-empty { display: grid; justify-items: center; padding: 44px 16px; gap: 10px }
 .dict-empty h2 { font-size: 18px; color: var(--body) }
 .dict-empty > svg { color: #a39aec }

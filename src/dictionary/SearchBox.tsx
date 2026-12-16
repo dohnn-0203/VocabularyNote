@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowUpLeft, Search, X } from 'lucide-react'
-import { clean, findMatches, type Data } from './lookup'
+import { clean, findMatches, previewMeaning, type Data } from './lookup'
 
 type Props = { initial: string, data?: Data, submit: (query: string) => void }
 export function SearchBox({ initial, data, submit }: Props) {
@@ -40,7 +40,7 @@ export function SearchBox({ initial, data, submit }: Props) {
       {!!matches.length && <ul id="dict-suggestions" role="listbox" aria-label="추천 검색어" className="dict-suggestions">
         {matches.map((word, i) => <li key={word} role="option" id={'match-' + i} aria-selected={active === i}
           onMouseDown={e => e.preventDefault()} onClick={() => choose(word)}>
-          <b>{word}</b><span>{data!.index.get(word)![0]}</span><ArrowUpLeft size={16} />
+          <b>{word}</b><span>{previewMeaning(data!, word, query)}</span><ArrowUpLeft size={16} />
         </li>)}
       </ul>}
     </form>

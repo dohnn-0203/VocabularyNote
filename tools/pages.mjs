@@ -3,6 +3,7 @@ import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirS
 import { join, resolve } from 'node:path'
 import { publicSettings } from './local-login.mjs'
 import { ocrFiles } from './ocr-assets.mjs'
+import { lexicons } from './lexicon-assets.mjs'
 
 // The Git checkout and normal build must never contain the owner's real settings.
 execFileSync(process.execPath, ['tools/check-public.mjs'], { stdio: 'inherit' })
@@ -13,6 +14,7 @@ if (assets.length !== 3 || ![/^index-[\w-]+\.js$/, /^index-[\w-]+\.css$/, /^Pret
   .every(pattern => assets.some(name => pattern.test(name)))) throw Error('Unexpected build assets')
 
 const files = ['index.html', 'dictionary.tsv', 'dictionary-notices.txt', 'THIRD-PARTY-NOTICES.txt',
+  ...lexicons.map(name => 'lexicon/' + name + '.tsv'),
   'logo.svg', 'duck.webp', ...assets.map(name => 'assets/' + name), ...ocrFiles.map(name => 'ocr/' + name)]
 for (const file of files) {
   const item = lstatSync(join('dist', file))
@@ -24,6 +26,7 @@ mkdirSync(base, { recursive: true })
 const release = mkdtempSync(join(base, 'vocanote-pages-'))
 mkdirSync(join(release, 'assets'))
 mkdirSync(join(release, 'ocr'))
+mkdirSync(join(release, 'lexicon'))
 for (const file of files) copyFileSync(join('dist', file), join(release, file))
 writeFileSync(join(release, 'signin.json'), JSON.stringify(routing))
 const gateway = readFileSync('server/pages.mjs','utf8').replace(

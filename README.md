@@ -29,6 +29,8 @@
 PC에서는 상단, 모바일에서는 하단의 **[영어사전](http://127.0.0.1:5173/#dictionary)** 을 엽니다. 단어 목록에서 **⋮ → 사전에서 찾기**를 눌러도 됩니다.
 
 - 영어 단어나 표현을 검색하거나 한국어 뜻으로 영어 표현을 찾습니다. 추천 검색어는 기기에서 조회합니다. 키보드에서 `/`로 검색창에 포커스를 두고 방향키와 Enter로 추천 검색어를 고를 수 있습니다.
+- 여러 품사에 걸쳐 뜻이 네 개 이상이면 **명사**, **동사** 등 원하는 품사를 선택해 볼 수 있습니다. 활용형을 검색했을 때 **기본형**이 표시되면 눌러서 원형의 풀이를 확인하세요.
+- 영영 풀이에 예문과 같은 품사의 한국어 뜻이 있으면 **한국어 뜻과 함께 담기**를 누르고 문맥에 맞는 뜻을 고릅니다. 예문과 해석은 자료가 있는 경우에만 표시됩니다.
 - **전체 뜻 담기**로 품사별 뜻과 예문을 한 단어에 저장합니다. 원하는 뜻만 고를 때는 해당 줄의 **담기**를 사용합니다. 같은 단어장에 같은 철자가 있으면 기존 단어에 새 뜻을 합칩니다. 다른 단어장의 학습 상태에는 영향이 없습니다.
 - 단어 편집 화면에서 **품사와 뜻 추가**로 같은 품사의 다른 뜻도 추가할 수 있습니다. 뜻마다 영어 예문과 해석을 따로 기록합니다. **관련 예문**은 같은 단어가 쓰인 문장입니다. **이 예문으로 담기**를 누른 뒤 문맥에 맞는 뜻을 고르세요.
 - **프로필 → 설정 및 백업 → 사전 정보 채우기**에서 단어장을 골라 변경할 단어를 미리 봅니다. 기기에서 처리하므로 여러 단어를 한꺼번에 외부 사전으로 전송하지 않습니다. 적용 전에 백업을 저장해 두면 원래 상태로 되돌릴 수 있습니다.
@@ -38,13 +40,21 @@ PC에서는 상단, 모바일에서는 하단의 **[영어사전](http://127.0.0
 
 ### 무료 조회 범위와 출처
 
-한국어 뜻은 [Open English-Korean Dictionary](https://github.com/jhseo1211/open-english-korean-dict)와 보완한 항목을 합쳐 제공하고, [Tatoeba](https://tatoeba.org/en/downloads)의 영한 예문과 자체 작성 예문을 함께 사용합니다. 수록 내용은 단어별로 차이가 있고 일부 번역은 문맥과 다를 수 있습니다. [출처, 변경 내역과 이용 조건](./public/dictionary-notices.txt)을 확인하세요.
+기기 사전은 [Open English-Korean Dictionary](https://github.com/jhseo1211/open-english-korean-dict), [한국어 위키낱말사전](https://kaikki.org/kowiktionary/), [KOReader Dicts 영한 자료](https://danielgregorini.github.io/koreader-dicts/en/en-ko/), [Open English Wordnet](https://en-word.net/downloads), [ipa-dict](https://github.com/open-dict-data/ipa-dict)를 합쳐 제공합니다. [Tatoeba](https://tatoeba.org/en/downloads)의 영한 예문과 자체 작성 예문도 함께 사용합니다. 같은 품사의 뜻과 예문을 연결할 때 원문과 해석을 대조하지만 문맥이 다를 수 있습니다. [출처, 변경 내역과 이용 조건](./public/dictionary-notices.txt)을 확인하세요.
 
-영어 검색을 실행할 때 [FreeDictionaryAPI.com](https://freedictionaryapi.com/)에서 Wiktionary 기반의 추가 뜻, 발음, 영영 풀이와 관련 단어를 조회합니다. 검색한 영문 표현만 요청 경로에 포함하며 로그인 정보와 단어장 내용은 보내지 않습니다. 같은 단어를 다시 찾으면 탭에 보관한 최근 응답을 재사용합니다.
+기기 사전에 한국어 뜻이 없거나 **온라인 사전에서 더 찾기**를 누르면 [FreeDictionaryAPI.com](https://freedictionaryapi.com/)에서 Wiktionary 기반의 추가 뜻, 발음, 영영 풀이와 관련 단어를 조회합니다. 검색한 영문 표현만 요청 경로에 포함하며 로그인 정보와 단어장 내용은 보내지 않습니다. 같은 단어를 다시 찾으면 탭에 보관한 최근 응답을 재사용합니다.
 
 - 사전 조회에 결제 계정이나 API 키를 사용하지 않습니다. 외부 서비스 한도는 IP당 시간당 1,000회입니다. 앱에서는 같은 브라우저와 접속 주소를 기준으로 최근 60분간 최대 900회까지 요청합니다. IP를 공유하는 다른 기기의 사용량은 합산할 수 없습니다.
 - 한도에 이르거나 사용량을 기록할 수 없으면 기기 사전만 사용합니다. 서버가 429를 반환하면 최소 1시간 동안 새 요청을 멈춥니다. 유료 서비스로 전환하는 경로는 없습니다. 기존 단어장 동기화는 별도입니다.
 - [기기 저장 모드의 사전](http://127.0.0.1:5173/?offline#dictionary)과 단독 HTML 파일에서는 온라인 조회를 하지 않습니다.
+
+### 공개 사전 자료 갱신
+
+기본 빌드와 테스트는 저장소의 TSV 파일만 사용합니다. 자료를 갱신할 때만 Python 3.10 이상으로 다음 절차를 실행합니다.
+
+1. [출처 목록](./public/dictionary-notices.txt)에 적힌 네 파일을 저장소 밖의 `../open-dictionary-inputs`에 각각 `ko.jsonl`, `en-ko.zip`, `wordnet.xml.gz`, `ipa.txt`로 저장합니다. 최신 파일이 바뀐 경우 자료의 형식과 라이선스를 검토한 뒤 생성기의 SHA-256과 출처 문서를 함께 갱신합니다.
+2. 프로젝트 루트에서 `python tools/build-lexicon.py ../open-dictionary-inputs`를 실행합니다. 기본 자료 `public/dictionary.tsv`와 보완 항목 `tools/basic-entries.tsv`를 함께 읽어 `public/lexicon/ko.tsv`와 영영 풀이 26개 파일을 만듭니다. 기기 사전의 예문 중 `@`로 시작하는 값은 기존 Tatoeba 영문 문장 번호입니다.
+3. `pnpm test`와 `pnpm build`로 모든 항목의 형식, 기본형 연결, 예문 참조와 단독 HTML 생성을 확인합니다. 사전 파일만 갱신해도 기존 단어장이나 학습 기록은 바뀌지 않습니다.
 
 ## 사진으로 단어 추가
 

@@ -9,6 +9,7 @@ import type { Sense } from './curated'
 import type { Pair } from './lookup'
 
 type Actions = {
+  pairs?: Map<string, Pair>, korean?: Sense[],
   term: string, phonetic: string, saved: Word[], onAdd: (preset: WordPreset) => void,
 }
 type Translation = { translate: (text: string) => Promise<string>, destroy: () => void }
@@ -16,12 +17,14 @@ const translator = (window as Window & {
   Translator?: { create: (languages: {sourceLanguage: string, targetLanguage: string}) => Promise<Translation> },
 }).Translator
 
-function Definition({ sense, number, english, term, phonetic, saved, onAdd }: Actions & {
+function Definition({ sense, number, english, term, phonetic, saved, onAdd, pairs, korean }: Actions & {
   sense: Sense, number: number, english: boolean,
 }) {
   const [converted, setConverted] = useState<Sense>()
   const [status, setStatus] = useState<'busy' | 'error'>()
   const draft = converted ?? sense
+  const pair = pairs?.get(sense.example)
+  const options = korean?.filter(row => row.part === sense.part)
   const exists = saved.some(w => includesSense(sensesOf(w), draft))
   async function translate() {
     if (!translator) return
@@ -55,6 +58,11 @@ function Definition({ sense, number, english, term, phonetic, saved, onAdd }: Ac
     {sense.example && <div className="dict-example">
       <div><Example word={{term, example: sense.example}} /><Speaker text={sense.example} label={number + '번 예문 듣기'} /></div>
       {draft.translation && <p>{draft.translation}</p>}
+      {pair && pair.translation === draft.translation && <div className="pair-bottom"><Credit pair={pair} /></div>}
+      {english && !!options?.length && <div className="pair-bottom">
+        <button onClick={() => onAdd({ term, phonetic, part: sense.part, meaning: options.length === 1 ? options[0].meaning : '',
+          example: sense.example, translation: draft.translation, options })}>한국어 뜻과 함께 담기</button>
+      </div>}
     </div>}
     {translator && (english || (sense.example && !sense.translation)) && <div className="dict-translate">
       {converted ? <><span>기기 번역</span><button onClick={() => setConverted(undefined)}>원문만 보기</button></>
@@ -68,16 +76,34 @@ function Definition({ sense, number, english, term, phonetic, saved, onAdd }: Ac
 
 export function Definitions({ senses, english = false, ...actions }: Actions & { senses: Sense[], english?: boolean }) {
   const [count, setCount] = useState(3)
+  const [selected, setSelected] = useState('전체')
+  const tags = [...new Set(senses.map(s => s.part))]
+  const active = tags.includes(selected) ? selected : '전체'
+  const visible = active === '전체' ? senses : senses.filter(s => s.part === active)
   return <>
+    {tags.length > 1 && senses.length > 3 && <div className="dict-parts" role="group"
+      aria-label={english ? '영영 풀이 품사 선택' : '한국어 뜻 품사 선택'}>
+      {['전체', ...tags].map(tag => <button key={tag} type="button" aria-pressed={active === tag}
+        onClick={() => { setSelected(tag); setCount(3) }}>{tag}</button>)}
+    </div>}
     <ol className="dict-definitions">
-      {senses.slice(0, count).map((sense, i) => <Definition key={sense.part + sense.meaning + i}
+      {visible.slice(0, count).map((sense, i) => <Definition key={sense.part + sense.meaning + i}
         {...actions} number={i + 1} sense={sense} english={english} />)}
     </ol>
-    {count < senses.length && <button className="dict-more" onClick={() => setCount(count + 8)}>
-      뜻 더 보기 ({senses.length - count}) <ChevronDown size={16} /></button>}
-    {translator && senses.slice(0, count).some(s => english || (s.example && !s.translation)) &&
+    {count < visible.length && <button className="dict-more" onClick={() => setCount(count + 8)}>
+      뜻 더 보기 ({visible.length - count}) <ChevronDown size={16} /></button>}
+    {translator && visible.slice(0, count).some(s => english || (s.example && !s.translation)) &&
       <p className="dict-fineprint">기기 번역은 처음 사용할 때 브라우저가 언어팩을 내려받을 수 있어요.</p>}
   </>
+}
+
+function Credit({ pair }: { pair: Pair }) {
+  return <small>
+    <span>Tatoeba</span>
+    <a href={'https://tatoeba.org/en/sentences/show/' + pair.enId} target="_blank" rel="noreferrer">{pair.enAuthor}</a>
+    <a href={'https://tatoeba.org/en/sentences/show/' + pair.koId} target="_blank" rel="noreferrer">{pair.koAuthor}</a>
+    <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noreferrer">CC BY 2.0 FR</a>
+  </small>
 }
 
 export function Examples({ pairs, term, onPick }: { pairs: Pair[], term: string, onPick: (pair: Pair) => void }) {
@@ -89,12 +115,7 @@ export function Examples({ pairs, term, onPick }: { pairs: Pair[], term: string,
         <p>{pair.translation}</p>
       </div>
       <div className="pair-bottom">
-        <small>
-          <span>Tatoeba</span>
-          <a href={'https://tatoeba.org/en/sentences/show/' + pair.enId} target="_blank" rel="noreferrer">{pair.enAuthor}</a>
-          <a href={'https://tatoeba.org/en/sentences/show/' + pair.koId} target="_blank" rel="noreferrer">{pair.koAuthor}</a>
-          <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noreferrer">CC BY 2.0 FR</a>
-        </small>
+        <Credit pair={pair} />
         <button onClick={() => onPick(pair)}>이 예문으로 담기</button>
       </div>
     </div>)}
