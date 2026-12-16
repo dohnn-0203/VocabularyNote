@@ -1,7 +1,8 @@
 import { curated, type Entry, type Sense } from './curated.ts'
-import { normalize } from '../model.ts'
+import { spelling, includesSense, mergeSenses } from '../senses.ts'
+import { sensesOf, type Word } from '../model.ts'
 
-export const clean = (term: string) => normalize(term).replaceAll('’', "'")
+export const clean = spelling
 export const isEnglish = (q: string) => q.length <= 100 && /^[a-z]+(?:[ '-][a-z]+)*$/.test(q)
 export const isKorean = (q: string) => /^[가-힣]+(?: [가-힣]+)*$/.test(q)
 const parts = new Map(Object.entries({
@@ -79,7 +80,7 @@ export type Extra = Entry & { english: Sense[], parts: string[] }
 // Walk subsenses too. Translations of common words often only occur on child senses.
 export function parseResponse(value: unknown, word: string): Extra {
   const result: Extra = { senses: [], english: [], synonyms: [], antonyms: [], phonetic: '', parts: [] }
-  const seen = new Set<string>()
+  const seen = new Map<string, Sense>()
   function related(target: string[], values: unknown) {
     for (const item of array(values)) {
       const term = clean(text(item, 70))
@@ -96,9 +97,16 @@ export function parseResponse(value: unknown, word: string): Extra {
     for (const item of array(sense.translations)) {
       const translation = object(item)
       const meaning = text(translation.word, 250)
-      if (object(translation.language).code !== 'ko' || !/[가-힣]/.test(meaning) || seen.has(meaning)) continue
-      result.senses.push({ part, meaning, example, translation: '' })
-      seen.add(meaning)
+      if (object(translation.language).code !== 'ko' || !/[가-힣]/.test(meaning)) continue
+      const id = part + '\t' + meaning
+      const existing = seen.get(id)
+      if (existing) {
+        if (!existing.example) existing.example = example
+        continue
+      }
+      const row = { part, meaning, example, translation: '' }
+      result.senses.push(row)
+      seen.set(id, row)
     }
     if (depth < 6) for (const sub of array(sense.subsenses)) readSense(sub, part, depth + 1)
   }
@@ -120,20 +128,38 @@ export function parseResponse(value: unknown, word: string): Extra {
 export function combine(term: string, data?: Data, extra?: Extra): Entry {
   const local = curated.get(term)
   const [meaning, ipa, part] = data?.index.get(term) ?? []
-  const senses = [...(local?.senses ?? [])]
+  const senses = (local?.senses ?? []).map(s => ({ ...s }))
   if (!local && meaning) {
-    const online = extra?.senses.find(s => s.meaning === meaning)
+    const online = extra?.senses.find(s => s.meaning === meaning && (part === '기타' || s.part === part))
     const inferred = extra?.parts.length === 1 ? extra.parts[0] : '기타'
-    senses.push(online ?? { meaning, part: part === '기타' ? inferred : part, example: '', translation: '' })
+    senses.push(online ? { ...online } : { meaning, part: part === '기타' ? inferred : part, example: '', translation: '' })
   }
-  const known = new Set(senses.flatMap(s => s.meaning.split(/,\s*/)))
   for (const sense of extra?.senses ?? []) {
-    if (!known.has(sense.meaning)) senses.push(sense)
+    if (!includesSense(senses, sense)) senses.push({ ...sense })
+    else if (sense.example) {
+      const matching = senses.find(row => row.part === sense.part && row.meaning === sense.meaning)
+      if (matching && !matching.example) matching.example = sense.example
+    }
   }
+  // Keep examples next to their own sense and each part together in first-seen order.
+  const order = [...new Set(senses.map(s => s.part))]
+  senses.sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part))
   const related = (field: 'synonyms' | 'antonyms') =>
     [...new Set([...(local?.[field] ?? []), ...(extra?.[field] ?? [])])].slice(0, 10)
   return {
     senses, phonetic: local?.phonetic || extra?.phonetic || ipa || '',
     synonyms: related('synonyms'), antonyms: related('antonyms'),
   }
+}
+
+// Reviewed personal entries supersede the single unverified local gloss for this
+// account only. Keep additional online parts and meanings available separately.
+export function lookupFor(term: string, saved: Word[], data?: Data, extra?: Extra) {
+  const entry = combine(term, data, extra)
+  const reviewed = saved.filter(w => w.originalMeaning !== undefined && w.senses)
+  if (!reviewed.length) return entry
+  const senses = mergeSenses([], reviewed.flatMap(sensesOf))
+  const additions = [...(curated.get(term)?.senses ?? []), ...(extra?.senses ?? [])]
+  return { ...entry, phonetic: reviewed[0].phonetic || entry.phonetic,
+    senses: mergeSenses(senses, additions.filter(s => !includesSense(senses, s))) }
 }

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, ChevronRight, Clock3, SearchX, Sparkles, Star, X } from 'lucide-react'
-import { normalize, type Library } from '../model'
+import { type Library } from '../model'
 import { Speaker } from '../ui'
 import type { WordPreset } from '../Editors'
-import { clean, combine, examplesFor, findMatches, isEnglish, isKorean, loadData, type Data } from './lookup'
+import { clean, examplesFor, findMatches, isEnglish, isKorean, loadData, lookupFor, type Data } from './lookup'
 import { forgetLookups, lookupOnline, type Result } from './online'
 import { SearchBox } from './SearchBox'
 import { Definitions, Examples } from './Definitions'
@@ -32,11 +32,12 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
     void lookupOnline(term).then(result => { if (active) setOnline(result) })
     return () => { active = false }
   }, [term, featured])
-  const entry = combine(term, data, online?.extra)
+  const saved = lib.words.filter(w => clean(w.term) === term)
+  const entry = lookupFor(term, saved, data, online?.extra)
   const examples = useMemo(() => data && !featured ? examplesFor(data, term) : [], [data, term, featured])
   const english = online?.extra?.english ?? []
-  const saved = lib.words.filter(w => normalize(w.term) === term)
-  const actions = { saved, term, onAdd, phonetic: entry.phonetic }
+  const phonetic = saved.find(w => w.phonetic)?.phonetic || entry.phonetic
+  const actions = { saved, term, onAdd, phonetic }
   const hasMeanings = entry.senses.length > 0 || english.length > 0
   const pending = !featured && !online
   const related = (label: string, items: string[]) => items.length > 0 && <div className="dict-related">
@@ -53,10 +54,17 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
         {featured && <button className="dict-open" onClick={() => onTerm(term)}>자세히 보기<ChevronRight size={16} /></button>}
       </div>
       <div className="dict-voices">
-        {entry.phonetic && <span lang="en">[{entry.phonetic}]</span>}
+        {phonetic && <span lang="en">[{phonetic}]</span>}
         <Speaker key={term + 'us'} text={term} caption="미국" label={term + ' 미국식 발음 듣기'} />
         <Speaker key={term + 'uk'} text={term} caption="영국" lang="en-GB" label={term + ' 영국식 발음 듣기'} />
       </div>
+      {saved.some(w => w.originalMeaning !== undefined) && <p className="dict-fineprint">내 단어장에 정리한 뜻을 먼저 표시해요.</p>}
+      {primary.length > 1 && <div className="dict-collect">
+        <h3>{entry.senses.length ? '한국어 뜻' : '영영 풀이'}</h3>
+        <button className="btn primary" onClick={() => onAdd({ term, phonetic, ...primary[0], senses: primary })}>
+          전체 뜻 담기 ({primary.length})
+        </button>
+      </div>}
       {entry.senses.length > 0 ? <Definitions senses={entry.senses} {...actions} /> :
         <p className="dict-fineprint">등록된 한국어 뜻이 없어요. 담을 때 직접 뜻을 입력할 수 있어요.</p>}
       {related('유의어', entry.synonyms)}
@@ -72,7 +80,7 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
       <button className="btn" onClick={() => onAdd({ term, phonetic: '', part: '기타', meaning: '', example: '', translation: '' })}>직접 단어 추가</button>
     </div>}
     {!!examples.length && <Examples pairs={examples} term={term} onPick={({example, translation}) =>
-      onAdd({term, phonetic: entry.phonetic, part: primary[0]?.part ?? '기타',
+      onAdd({term, phonetic, part: primary[0]?.part ?? '기타',
         meaning: primary[0]?.meaning ?? '', example, translation, options: primary})} />}
     {english.length > 0 && <section className="panel dict-block">
       <h3>영영 풀이</h3><Definitions senses={english} english {...actions} />

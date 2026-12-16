@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Check, ChevronDown, Languages, Plus } from 'lucide-react'
 import { Example } from '../WordList'
-import { parts, normalize, type Word } from '../model'
+import { includesSense } from '../senses'
+import { parts, sensesOf, type Word } from '../model'
 import { Speaker } from '../ui'
 import type { WordPreset } from '../Editors'
 import type { Sense } from './curated'
@@ -21,7 +22,7 @@ function Definition({ sense, number, english, term, phonetic, saved, onAdd }: Ac
   const [converted, setConverted] = useState<Sense>()
   const [status, setStatus] = useState<'busy' | 'error'>()
   const draft = converted ?? sense
-  const exists = saved.some(w => normalize(w.meaning) === normalize(draft.meaning))
+  const exists = saved.some(w => includesSense(sensesOf(w), draft))
   async function translate() {
     if (!translator) return
     setStatus('busy')
@@ -46,7 +47,7 @@ function Definition({ sense, number, english, term, phonetic, saved, onAdd }: Ac
         <strong lang={english ? 'en' : 'ko'}>{sense.meaning}</strong>
         {converted && english && <p>{converted.meaning}</p>}
       </div>
-      <button className={'btn dict-add' + (exists ? ' saved' : '')} aria-label={draft.meaning + (exists ? ' 다른 단어장에 담기' : ' 단어장에 담기')}
+      <button className={'btn dict-add' + (exists ? ' saved' : '')} aria-label={draft.meaning + (exists ? ' 다시 담기' : ' 단어장에 담기')}
         onClick={() => onAdd({ term, phonetic, ...draft })}>
         {exists ? <><Check size={16} />담음</> : <><Plus size={16} />담기</>}
       </button>

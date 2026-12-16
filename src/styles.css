@@ -1,5 +1,6 @@
 @import './dialogs.css';
 @import './responsive.css';
+@import './senses.css';
 @layer base;
 @layer base {
 :root {

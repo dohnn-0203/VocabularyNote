@@ -3,7 +3,7 @@ import { ArrowRight, Check, ChevronRight, CircleCheck, CircleX, Keyboard, ListCh
 import { inGroup, type Library, type Word } from './model'
 import { isCorrect, questionsFor, type Question, type QuizMode } from './quiz'
 import { Modal, Speaker } from './ui'
-import { Example, Meaning } from './WordList'
+import { Details } from './WordList'
 
 export type Session =
   | { mode: 'cards', words: Word[] }
@@ -27,13 +27,6 @@ function Term({ word }: { word: Word }) {
   </>
 }
 
-function Usage({ word }: { word: Word }) {
-  return <>
-    {word.example && <Example word={word} />}
-    {word.translation && <small>{word.translation}</small>}
-  </>
-}
-
 function Cards({ words, onReview, onClose }: {
   words: Word[], onReview: (word: Word) => void, onClose: () => void,
 }) {
@@ -41,6 +34,9 @@ function Cards({ words, onReview, onClose }: {
   const [reveal, setReveal] = useState(false)
   const word = words[index]
   const next = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    next.current?.closest('dialog')?.scrollTo(0, 0)
+  }, [index])
   useEffect(() => {
     function advance(event: KeyboardEvent) {
       if (event.key === 'ArrowRight' && !event.repeat && !event.altKey && !event.metaKey && !event.ctrlKey) {
@@ -60,7 +56,7 @@ function Cards({ words, onReview, onClose }: {
       <Progress index={index} total={words.length} />
       <div className="flash review-card" aria-live="polite">
         <Term word={word} />
-        {reveal ? <div className="flash-back"><Meaning word={word} /><Usage word={word} /></div>
+        {reveal ? <div className="flash-back"><Details word={word} audio /></div>
           : <button className="show-meaning" onClick={() => setReveal(true)}>뜻 확인하기</button>}
       </div>
       <button className="btn primary card-next" ref={next} aria-label={index + 1 === words.length ? '카드 학습 완료' : '다음 카드'}
@@ -86,6 +82,10 @@ function QuizQuestion({ question, config, last, onAnswer, onNext }: {
   const correct = isCorrect(question, submitted)
   const next = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const prompt = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    prompt.current?.closest('dialog')?.scrollTo(0, 0)
+  }, [])
   useEffect(() => {
     if (!window.matchMedia('(pointer:fine)').matches) return
     if (submitted) next.current?.focus()
@@ -97,12 +97,12 @@ function QuizQuestion({ question, config, last, onAnswer, onNext }: {
     onAnswer(isCorrect(question, value))
   }
   return <>
-    <div className="flash">
-      <p>{english ? '뜻에 맞는 영단어를' : '영단어의 뜻을'} {typing ? '입력하세요.' : '골라 보세요.'}</p>
+    <div className="flash" ref={prompt}>
+      <p>{english ? '뜻에 맞는 영단어를' : typing ? '저장된 뜻 중 하나를' : '영단어의 뜻을'} {typing ? '입력하세요.' : '골라 보세요.'}</p>
       {english ? <h3 className="meaning-clue">{word.meaning}</h3> : <Term word={word} />}
       {submitted && <div className="flash-back">
-        {english ? <strong lang="en">{word.term}<Speaker text={word.term} /></strong> : <Meaning word={word} />}
-        <Usage word={word} />
+        {english && <strong lang="en">{word.term}<Speaker text={word.term} /></strong>}
+        <Details word={word} audio />
       </div>}
     </div>
     {typing ? !submitted ? <form className="write-answer" onSubmit={event => { event.preventDefault(); submit(draft) }}>

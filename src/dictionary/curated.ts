@@ -1,5 +1,6 @@
 import { sampleLibrary } from '../sample.ts'
-import type { WordPreset } from '../Editors'
+import type { Sense } from '../model.ts'
+export type { Sense } from '../model.ts'
 
 // These pairs are tied to a specific meaning. General corpus examples stay separate.
 const entries = `
@@ -14,8 +15,32 @@ free|friː|형용사|무료인|Admission is free today.|오늘은 입장료가 �
 free|friː|형용사|자유로운, 시간이 있는|Are you free this evening?|오늘 저녁에 시간 있어요?
 cool|kuːl|형용사|시원한, 서늘한|A cool breeze came through the window.|창문으로 시원한 바람이 들어왔어요.|chilly|warm
 cool|kuːl|형용사|멋진|That's a cool jacket.|재킷이 멋지네요.
-present|ˈprezənt|명사|선물|I bought a present for my sister.|여동생에게 줄 선물을 샀어요.|gift
+present|ˈprezənt / prɪˈzent|명사|선물|I bought a present for my sister.|여동생에게 줄 선물을 샀어요.|gift
 present|ˈprezənt|명사|현재|Let's focus on the present.|현재에 집중해요.
+present||형용사|참석한, 현재의|Everyone was present at the meeting.|회의에 모두 참석했어요.||absent
+present||동사|발표하다, 제시하다|We will present our ideas on Friday.|금요일에 우리 아이디어를 발표할 거예요.
+change|tʃeɪndʒ|동사|바꾸다, 변하다|The leaves change color in autumn.|가을에는 나뭇잎의 색이 변해요.|alter
+change||명사|변화, 변경|We noticed a change in the weather.|날씨가 달라진 걸 알아차렸어요.
+change||명사|거스름돈|Here is your change.|여기 거스름돈입니다.
+close|kloʊz / kloʊs|동사|닫다, 닫히다|Please close the window.|창문을 닫아 주세요.||open
+close||형용사|가까운, 친한|They are close friends.|두 사람은 친한 친구예요.|near|distant
+close||부사|가까이|Come close so you can see.|잘 보이게 가까이 오세요.
+watch|wɑːtʃ|명사|손목시계, 시계|My watch is five minutes fast.|제 시계는 5분 빨라요.
+watch||동사|보다, 지켜보다|We watched the sun rise.|우리는 해가 뜨는 모습을 지켜봤어요.
+clean|kliːn|형용사|깨끗한|I need a clean towel.|깨끗한 수건이 필요해요.||dirty
+clean||동사|청소하다, 닦다|I clean my desk after class.|수업이 끝나면 책상을 닦아요.
+fast|fæst|형용사|빠른|We took a fast train.|우리는 빠른 기차를 탔어요.|quick|slow
+fast||부사|빨리, 빠르게|How fast can you swim?|얼마나 빨리 수영할 수 있나요?
+fast||명사|단식, 금식|The fast lasted a day.|단식은 하루 동안 이어졌어요.
+fast||동사|단식하다, 금식하다|I need to fast before the test.|검사 전에 금식해야 해요.
+match|mætʃ|명사|경기, 시합|Our next match is on Sunday.|우리의 다음 경기는 일요일이에요.|game
+match||명사|성냥|The last match got wet.|마지막 성냥이 젖었어요.
+match||동사|어울리다, 일치하다|These shoes match your coat.|이 신발은 코트와 잘 어울려요.
+record|ˈrekərd / rɪˈkɔːrd|명사|기록, 음반|She set a new record.|그녀는 신기록을 세웠어요.
+record||동사|기록하다, 녹음하다|Let's record the interview.|인터뷰를 녹음해요.
+sound|saʊnd|명사|소리, 음향|I heard a strange sound.|이상한 소리가 들렸어요.
+sound||동사|들리다, 소리가 나다|That sounds great.|좋은 생각 같아요.
+sound||형용사|건전한, 타당한|She gave me sound advice.|그녀는 제게 타당한 조언을 했어요.
 spring|sprɪŋ|명사|봄|Flowers bloom in spring.|봄에 꽃이 피어요.
 spring|sprɪŋ|명사|용수철|The spring in my pen broke.|펜 안에 있는 용수철이 부러졌어요.
 right|raɪt|형용사|맞는, 옳은|That's the right answer.|그게 맞는 답이에요.|correct|wrong
@@ -61,6 +86,7 @@ test|test|동사|시험하다, 검사하다|Let's test the microphone.|마이크
 dream|driːm|명사|꿈, 희망|My dream is to become a pilot.|제 꿈은 조종사가 되는 거예요.|hope,wish
 dream|driːm|동사|꿈꾸다|I often dream about the sea.|저는 바다에 관한 꿈을 자주 꿔요.
 water|ˈwɔːtər|명사|물|May I have some water?|물을 좀 주시겠어요?
+water||동사|물을 주다|Please water the plants this evening.|오늘 저녁에 식물에 물을 주세요.
 time|taɪm|명사|시간, 때|Do you have time for coffee?|커피 마실 시간 있어요?
 school|skuːl|명사|학교|We walk to school together.|우리는 함께 걸어서 학교에 가요.
 work|wɜːrk|동사|일하다|I work from home on Fridays.|금요일에는 집에서 일해요.
@@ -87,7 +113,6 @@ ice cream|ˈaɪs kriːm|명사|아이스크림|I love vanilla ice cream.|저는 
 abandon|əˈbændən|동사|버리다, 포기하다|We had to abandon our plan.|계획을 포기해야 했어요.|leave,give up|keep
 serendipity|ˌserənˈdɪpəti|명사|뜻밖의 행운, 우연한 발견|Meeting you here was pure serendipity.|여기서 널 만난 건 정말 뜻밖의 행운이었어.|luck,fortune|misfortune
 `
-export type Sense = Pick<WordPreset, 'meaning' | 'part' | 'example' | 'translation'>
 export type Entry = { phonetic: string, senses: Sense[], synonyms: string[], antonyms: string[] }
 export const curated = new Map<string, Entry>()
 for (const row of entries.trim().split('\n')) {

@@ -5,9 +5,9 @@ export const sortNames = ['최신순', '오래된순', '알파벳순', '무작�
 export type Sort = typeof sortNames[number]
 export type Filter = '전체' | '미암기' | '암기 완료'
 export type Book = { id: string, name: string, color: number, sample?: boolean }
-export type Word = {
-  id: string, bookId: string, term: string, phonetic: string, part: string,
-  meaning: string, example: string, translation: string,
+export type Sense = { part: string, meaning: string, example: string, translation: string }
+export type Word = Sense & {
+  id: string, bookId: string, term: string, phonetic: string, senses?: Sense[], originalMeaning?: string,
   known: boolean, starred: boolean, wrong: boolean, sample?: boolean,
 }
 export type Day = { studied: string[], correct: number, answers: number }
@@ -57,9 +57,23 @@ export function normalize(text: string) {
   return text.toLocaleLowerCase().trim().replace(/\s+/g, ' ')
 }
 
+// A v1 record may have only the original four flat fields.
+export function sensesOf(word: Sense & { senses?: Sense[] }): Sense[] {
+  const { part, meaning, example, translation } = word
+  return word.senses ?? [{ part, meaning, example, translation }]
+}
+
+export function splitMeanings(value: string) {
+  return value.split(/[,;/，、；\n]+(?![^()]*\))/).map(x => x.trim()).filter(Boolean)
+}
+
+export function allMeanings(senses: Sense[]) {
+  return [...new Set(senses.flatMap(s => splitMeanings(s.meaning)))].join(', ')
+}
+
 export function selectWords(words: Word[], group: string, search: string) {
   const query = normalize(search)
-  return query ? words.filter(w => [w.term, w.meaning].some(s => normalize(s).includes(query)))
+  return query ? words.filter(w => [w.term, w.originalMeaning ?? '', ...sensesOf(w).map(s => s.meaning)].some(s => normalize(s).includes(query)))
     : words.filter(w => inGroup(w, group))
 }
 
@@ -125,6 +139,10 @@ export function parseLibrary(json: string): Library {
       !str(w.phonetic, 120) || !str(w.example, 400) || !str(w.translation, 400) ||
       typeof w.part !== 'string' || !parts.includes(w.part) ||
       ![w.starred, w.wrong, w.known].every(x => typeof x === 'boolean')) throw invalid
+    if (w.originalMeaning !== undefined && !str(w.originalMeaning, 250)) throw invalid
+    if (w.senses !== undefined && (!Array.isArray(w.senses) || !w.senses.length ||
+      !w.senses.every(s => isObject(s) && typeof s.part === 'string' && parts.includes(s.part) &&
+        required(s.meaning, 250) && str(s.example, 400) && str(s.translation, 400)))) throw invalid
     if (w.sample === undefined && w.id.startsWith('example-')) w.sample = true
     words.add(w.id)
   }

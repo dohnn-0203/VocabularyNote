@@ -1,0 +1,43 @@
+.word-details, .sense-detail { display: grid; min-width: 0; gap: 5px; overflow-wrap: anywhere }
+.word-details { width: 100%; gap: 12px }
+.sense-detail + .sense-detail { border-top: 1px solid #dfe1ed; padding-top: 12px }
+.sense-detail small { color: var(--body); font-size: 14px; line-height: 1.55 }
+.sense-detail .speaker { width: 26px; height: 26px }
+.word-row .translation { flex-wrap: wrap }
+.sense-audio { display: inline-flex; gap: 5px; align-items: center; font-size: 13px }
+.modal.word-editor { width: min(550px, 100% - 24px) }
+.modal.word-editor form { grid-template-columns: minmax(0, 1fr); gap: 13px }
+.term-fields, .sense-fields, .edit-sense { display: grid; gap: 11px }
+.term-fields { grid-template-columns: repeat(2, minmax(0,1fr)) }
+.sense-top, .dict-collect { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap }
+.sense-top b, .enrich-status { color: var(--purple); font-size: 15px; font-weight: 670 }
+.sense-top button, .fill-word { display: flex; align-items: center; gap: 4px; min-height: 30px; font-size: 14px }
+.sense-top button { color: var(--muted) }
+.fill-word { justify-self: start }
+.fill-word:disabled { opacity: .55 }
+.edit-sense, .merge-note { border-radius: 14px; background: #f6f7fc; padding: 14px; border: 1px solid var(--line) }
+.word-editor .edit-sense { border: 1px solid var(--line) }
+.save-senses { position: sticky; bottom: -1px; background: white; padding: 5px 0 9px; z-index: 1 }
+.study .quiz-feedback { position: sticky; bottom: 0; z-index: 2; padding-block: 10px; background: white; box-shadow: 0 -8px 10px -6px #20233812 }
+.study .card-next { position: sticky; bottom: 10px; z-index: 2; box-shadow: 0 0 0 5px white }
+.enrich-books { display: flex; gap: 12px 18px; flex-wrap: wrap; overflow-wrap: anywhere }
+.enrich-books input { width: 17px; height: 17px; accent-color: var(--purple) }
+.enrich-preview { max-height: 38dvh; overflow: auto; border-radius: 12px; border: 1px solid var(--line) }
+.enrich-preview details { padding: 0 14px }
+.enrich-preview details + details { border-top: 1px solid var(--line) }
+.enrich-preview summary, .enrich-source summary { cursor: pointer; font-weight: 640; font-size: 15px; padding: 12px 0; overflow-wrap: anywhere }
+.enrich-preview summary small { color: var(--muted); font-weight: 500; margin-left: 6px }
+.enrich-preview .word-details { padding-bottom: 12px }
+.enrich-source { padding: 0 12px; background: #f6f7fc; border-radius: 12px }
+.enrich-source button { font-size: 14px; margin: 10px 10px 10px 0 }
+.dict-collect { padding: 12px 0 }
+.dict-collect .btn { font-size: 14px; min-height: 40px }
+.dict-block .dict-collect h3 { margin: 0 }
+@media (max-width: 520px) {
+  .edit-sense { padding: 10px }
+  .word-editor .form-pair { grid-template-columns: minmax(0,1fr) 90px; gap: 7px }
+  .word-editor .modal-body { padding: 18px 15px 10px }
+  .word-editor .edit-sense .form-pair select { padding-inline: 6px }
+  .word-editor .edit-sense .form-pair input { padding-inline: 8px }
+  .word-editor .edit-sense .form-pair input::placeholder { font-size: 13px }
+}

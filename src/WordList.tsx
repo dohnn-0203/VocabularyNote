@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowDownWideNarrow, BookOpen, BookOpenText, Camera, Check, ChevronDown, EllipsisVertical, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SearchX, Star, Trash2 } from 'lucide-react'
-import { parts, sortNames } from './model'
+import { allMeanings, parts, sensesOf, sortNames, type Sense } from './model'
 import type { Word, Filter, Sort } from './model'
 import { CheckButton, Menu, Speaker } from './ui'
 
@@ -15,7 +15,7 @@ type Props = WordActions & {
   hide: boolean, onHide: () => void, group: string, searching: boolean,
 }
 
-export function Meaning({ word }: { word: Word }) {
+export function Meaning({ word }: { word: Sense }) {
   return <span className="definition"><span className={'part part-' + parts.indexOf(word.part)}>{word.part}</span>{word.meaning}</span>
 }
 
@@ -25,6 +25,28 @@ export function Example({ word }: { word: Pick<Word, 'term' | 'example'> }) {
   return <span lang="en" className="example">{start === -1 ? word.example : <>
     {word.example.slice(0, start)}<strong>{word.example.slice(start, end)}</strong>{word.example.slice(end)}
   </>}</span>
+}
+
+function Summary({ word }: { word: Word }) {
+  const rows = sensesOf(word)
+  return <>{[...new Set(rows.map(row => row.part))].map(part => {
+    const group = rows.filter(s => s.part === part)
+    return <Meaning key={part} word={{ ...group[0], meaning: allMeanings(group) || group[0].meaning }} />
+  })}
+    {word.example && <Example word={word} />}
+  </>
+}
+
+export function Details({ word, audio }: { word: Word, audio?: boolean }) {
+  return <span className="word-details">{sensesOf(word).map((sense, i) =>
+    <span className="sense-detail" key={i}>
+      <Meaning word={sense} />
+      {sense.example && <span>
+        <Example word={{ term: word.term, example: sense.example }} />
+        {audio && <Speaker text={sense.example} label={(i + 1) + '번 예문 듣기'} />}
+      </span>}
+      {sense.translation && <small>{sense.translation}</small>}
+    </span>)}</span>
 }
 
 function WordRow({ word: w, hide, onEdit, onLookup, onCheck, onStar, onDelete }: WordActions & { word: Word, hide: boolean }) {
@@ -45,10 +67,8 @@ function WordRow({ word: w, hide, onEdit, onLookup, onCheck, onStar, onDelete }:
       {w.phonetic && <span className="phonetic" lang="en">[{w.phonetic}]</span>}
     </div>
     <button className="word-info" aria-expanded={open} onClick={toggle}>
-      {concealed ? <span className="hidden-meaning"><Eye size={16} />뜻 보기</span> : <>
-        <Meaning word={w} />
-        {w.example && <Example word={w} />}
-      </>}
+      {concealed ? <span className="hidden-meaning"><Eye size={16} />뜻 보기</span> :
+        open ? <Details word={w} /> : <Summary word={w} />}
     </button>
     <div className="word-actions">
       <CheckButton known={w.known} term={w.term} toggle={() => onCheck(w)} />
@@ -59,9 +79,10 @@ function WordRow({ word: w, hide, onEdit, onLookup, onCheck, onStar, onDelete }:
       </Menu>
     </div>
     {open && <div className="translation">
-      {w.example && <Speaker text={w.example} label="예문 듣기" />}
-      <span>{w.translation || (w.example ? '예문 듣기' : '등록한 예문이 없어요.')}</span>
-      {!w.translation && <button className="text-link" onClick={() => onEdit(w)}>편집</button>}
+      {sensesOf(w).map((s, i) => s.example && <span key={i} className="sense-audio">
+        <Speaker text={s.example} label={(i + 1) + '번 예문 듣기'} />{i + 1}번 예문
+      </span>)}
+      <button className="text-link" onClick={() => onEdit(w)}>편집</button>
     </div>}
   </li>
 }

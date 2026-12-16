@@ -177,6 +177,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
   }
   function saveWord(w: Word) {
     const existing = lib.words.find(row => row.id === w.id)
+    if (existing === w) { close(); notify('이미 같은 내용이 저장되어 있어요.'); return }
     const words = existing ? lib.words.map(row => row.id === w.id ? w : row) : [w, ...lib.words]
     setLib({ ...lib, words })
     if (page === 'dictionary') {
