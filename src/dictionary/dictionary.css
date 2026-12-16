@@ -27,7 +27,7 @@
 .dict-recent span { white-space: nowrap; display: flex; flex: none; background: white; border-radius: 18px; border: 1px solid #e2e4ef; color: #49526a; font-size: 14px }
 .dict-recent span button:first-child { padding: 5px 1px 5px 12px; max-width: 180px; overflow: hidden; text-overflow: ellipsis }
 .dict-recent span button:last-child { padding: 6px 9px 6px 5px; color: #9299ac }
-.dict-recent button:hover, .pair-bottom button:hover { color: var(--purple) }
+.dict-recent button:hover { color: var(--purple) }
 .dict-block { padding: 25px var(--pad) }
 .dict-block h3 { font-size: 19px; font-weight: 735; letter-spacing: -.03em }
 .dict-head, .dict-voices, .dict-featured, .dict-open, .dict-star { display: flex; align-items: center; flex-wrap: wrap }
@@ -45,7 +45,7 @@
 .dict-results .dict-definitions, .dict-sense + .dict-sense, .dict-pair + .dict-pair { border-top: 1px solid var(--line) }
 .dict-sense { padding: 17px 0 }
 .dict-sense:last-child, .dict-pair:last-child { padding-bottom: 0 }
-.dict-meaning { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: baseline }
+.dict-meaning { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: baseline }
 .dict-meaning strong { font-size: 18px; font-weight: 665; line-height: 1.56; letter-spacing: -.017em }
 .dict-meaning strong[lang=en] { font-size: 16px; font-weight: 530; color: #363d56; letter-spacing: 0 }
 .dict-meaning p { font-size: 15px; color: #525b73; margin-top: 5px }
@@ -56,8 +56,6 @@
 .dict-example .example strong { font-weight: 655 }
 .dict-example .speaker { color: #888fa5; background: transparent; width: 26px; height: 27px }
 .dict-example p { margin-top: 2px; color: #70788d }
-.dict-add { min-height: 35px; padding-inline: 12px; font-size: 14px; gap: 4px; color: var(--accent); border-color: #ddd7ff; font-weight: 625; border-radius: 10px }
-.dict-add.saved { border-color: transparent; background: var(--tint) }
 .dict-translate { display: flex; align-items: center; gap: 10px; margin: 8px 0 0 26px; color: var(--muted); font-size: 13px }
 .dict-translate button { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 575; min-height: 27px }
 .dict-more { width: 100%; display: flex; justify-content: center; align-items: center; gap: 5px; font-weight: 595; border-top: 1px solid var(--line); color: var(--accent); margin-top: 18px; padding: 16px 0 0; font-size: 14px }
@@ -80,40 +78,19 @@
 .dict-pair .dict-example { margin: 0 }
 .pair-bottom { display: flex; align-items: center; justify-content: space-between; gap: 7px 20px; margin-top: 5px; flex-wrap: wrap }
 .pair-bottom small { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere }
-.pair-bottom button { font-size: 13px; font-weight: 610; color: var(--accent); min-height: 31px; margin-left: auto }
 .dict-status, .dict-empty { text-align: center; font-size: 14px; color: #646b82; word-break: keep-all }
 .dictionary .dict-online { color: var(--accent); font-size: 14px; width: 100%; min-height: 42px }
 .dict-parts { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 12px }
 .dict-parts button { padding: 7px 12px; font-size: 14px; background: #f3f4f9; color: #606781; border-radius: 9px; font-weight: 570 }
 .dict-parts button[aria-pressed=true] { background: #edeaff; color: #5543cf; box-shadow: inset 0 0 0 1px #d5ceff }
-.dict-collect-buttons, .pick-tools, .pick-choices { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
-.dict-collect-buttons { margin-left: auto }
-.dict-collect-buttons .text-link, .pick-tools button { font-size: 14px; min-height: 40px; font-weight: 600 }
-.dict-collect-buttons .btn { padding-inline: 13px; gap: 6px }
-.modal.sense-picker { width: min(570px, 100% - 24px); overflow: hidden }
-.sense-picker .modal-body { display: flex; flex-direction: column; max-height: inherit; padding-bottom: 14px }
-.sense-picker header { margin-bottom: 9px }
-.pick-tools { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 10px }
-.pick-tools strong { font-size: 22px; line-height: 1.25; color: var(--accent); overflow-wrap: anywhere }
-.pick-list { overflow: auto; overscroll-behavior: contain; margin-inline: -5px; padding-inline: 5px; scrollbar-width: thin }
-.pick-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 13px 0; gap: 4px 6px }
-.pick-row + .pick-row { border-top: 1px solid var(--line) }
-.pick-row .part { margin: 8px 3px 0 0 }
-.pick-choices { gap: 6px }
-.pick-choices label { display: flex; align-items: center; gap: 7px; border: 1px solid #e2e4ef; border-radius: 10px; padding: 8px 10px; min-height: 40px; line-height: 1.4; cursor: pointer; font-weight: 580; font-size: 15px; overflow-wrap: anywhere }
-.pick-choices input { flex: none }
-.pick-choices label:has(:checked) { color: #5340c8; background: #f2efff; border-color: #baaefa }
-.pick-choices label:focus-within { outline: 2px solid var(--purple); outline-offset: 1px }
-.pick-row p { grid-column: 2; color: #727991; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere }
-.pick-row p[lang=en] { color: #434c66; font-size: 14px; margin-top: 4px }
-.pick-save { padding-top: 9px; border-top: 1px solid var(--line) }
-@media (max-width: 430px) {
-  .dict-collect-buttons { gap: 9px }
-  .dict-collect-buttons .btn { padding-inline: 10px }
+.dict-destination { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; max-width: 100% }
+.dict-destination select { width: 180px; border-radius: 10px; min-height: 42px; padding: 0 10px; font-size: 16px; background: white; color: var(--body); border: 1px solid var(--line); text-overflow: ellipsis; cursor: pointer }
+.dict-destination .btn { min-height: 42px; padding-inline: 14px; gap: 5px }
+@media (max-width: 475px) {
   .dict-block .dict-collect h3 { font-size: 16px }
-  .pick-row p { grid-column: 1 / -1 }
-  .pick-row .part { font-size: 12px }
-  .pick-choices label { min-height: 43px }
+  .dict-collect .dict-destination:has(select) { width: 100%; margin-top: 5px }
+  .dict-destination select { flex: 1 }
+  .dict-destination .btn, .dict-destination select { min-height: 44px }
 }
 .dict-block .dict-example .pair-bottom { justify-content: flex-start; padding-top: 6px; margin: 0 }
 .dict-block .dict-example .pair-bottom small { flex-wrap: wrap }
@@ -152,12 +129,11 @@
   .dict-voices .speaker { height: 35px }
   .dict-voices .speaker::before { inset: -2px }
   .dict-sense { padding-block: 15px }
-  .dict-meaning { grid-template-columns: 16px 1fr auto; gap: 5px }
+  .dict-meaning { grid-template-columns: 16px 1fr; gap: 5px }
   .dict-meaning strong { font-size: 16px }
   .dict-meaning .part { margin-right: 6px; vertical-align: 1px }
   .dict-example, .dict-translate { margin-left: 21px }
   .dict-example .example { font-size: 15px }
-  .dict-add { font-size: 13px; min-height: 37px; padding-inline: 9px; gap: 2px }
   .dict-example > div { gap: 6px; justify-content: space-between }
   .dict-related { align-items: flex-start; gap: 11px }
   .dict-related b { padding-top: 7px }

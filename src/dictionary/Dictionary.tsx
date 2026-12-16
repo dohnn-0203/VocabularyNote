@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, ChevronRight, Clock3, SearchX, Sparkles, Star, X } from 'lucide-react'
-import { type Library } from '../model'
+import { ArrowRight, ChevronRight, Clock3, Plus, SearchX, Sparkles, Star, X } from 'lucide-react'
+import type { Library, Word } from '../model'
+import { collectWord } from '../senses'
 import { Speaker } from '../ui'
-import type { WordPreset } from '../Editors'
 import { loadDetail, type Detail } from './lexicon'
 import { clean, combineDetails, examplesFor, findMatches, isEnglish, isKorean, loadData, lookupFor, previewMeaning, type Data } from './lookup'
 import { forgetLookups, lookupOnline, type Result } from './online'
 import { SearchBox } from './SearchBox'
 import { Definitions, Examples } from './Definitions'
-import { CollectMeanings } from './SensePicker'
 import './dictionary.css'
 
 type Props = {
   term: string, onTerm: (word: string) => void, lib: Library,
-  onAdd: (preset: WordPreset) => void, onBook: (id: string) => void,
+  active: string, onSave: (word: Word) => void, onCreate: (term: string) => void, onBook: (id: string) => void,
   temporary: boolean,
 }
 
@@ -24,8 +23,8 @@ function recentWords(key: string): string[] {
   } catch { return [] }
 }
 
-function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit<Props, 'temporary'> & {
-  data?: Data, featured: boolean,
+function SearchResult({ term, data, lib, active, bookId, setBookId, onSave, onCreate, onBook, onTerm, featured }: Omit<Props, 'temporary'> & {
+  data?: Data, featured: boolean, bookId: string, setBookId: (id: string) => void,
 }) {
   const [online, setOnline] = useState<Result>()
   const [detail, setDetail] = useState<Detail>()
@@ -57,21 +56,24 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
   const general = useMemo(() => data && !featured ? examplesFor(data, term) : [], [data, term, featured])
   const examples = general.filter(pair => !entry.senses.some(sense => sense.example === pair.example))
   const english = extra.english
-  const phonetic = saved.find(w => w.phonetic)?.phonetic || entry.phonetic
-  const actions = { saved, term, onAdd, phonetic, pairs: data?.pairsByExample }
-  const hasMeanings = entry.senses.length > 0 || english.length > 0
+  const stored = saved.find(w => w.bookId === bookId) ?? saved[0]
+  const phonetic = stored?.phonetic || entry.phonetic
+  const senses = entry.senses.length ? entry.senses : english
+  const hasMeanings = senses.length > 0
   const pending = queryOnline && !online
   const roots = detail?.roots ?? []
   const related = (label: string, items: string[]) => items.length > 0 && <div className="dict-related">
     <b>{label}</b><div>{items.map(word => <button key={word} onClick={() => onTerm(word)}>{word}</button>)}</div>
   </div>
-  const primary = entry.senses.length ? entry.senses : english
+  function collect() {
+    onSave(collectWord(saved, bookId, term, { phonetic, senses }, active === 'stars'))
+  }
   return <>
     {(hasMeanings || examples.length > 0 || roots.length > 0) && <section className="panel dict-block dict-results">
       {featured && <div className="dict-featured"><Sparkles size={17} />오늘의 단어</div>}
       <div className="dict-head">
         <h2 lang="en">{term}</h2>
-        {saved.length > 0 && <button className="dict-star" onClick={() => onBook(saved[0].bookId)}
+        {stored && <button className="dict-star" onClick={() => onBook(stored.bookId)}
           title="저장한 단어장 열기"><Star fill="currentColor" size={18} />저장됨</button>}
         {featured && <button className="dict-open" onClick={() => onTerm(term)}>자세히 보기<ChevronRight size={16} /></button>}
       </div>
@@ -82,10 +84,19 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
       </div>
       {related('기본형', roots)}
       {saved.some(w => w.originalMeaning !== undefined) && <p className="dict-fineprint">내 단어장에 정리한 뜻을 먼저 표시해요.</p>}
-      <CollectMeanings term={term} senses={entry.senses}
-        add={senses => onAdd({ term, phonetic, ...senses[0], senses })} />
-      {entry.senses.length > 0 ? <Definitions senses={entry.senses} {...actions} /> :
-        <p className="dict-fineprint">등록된 한국어 뜻이 없어요. 담을 때 직접 뜻을 입력할 수 있어요.</p>}
+      {hasMeanings && <div className="dict-collect">
+        <h3>{entry.senses.length ? '한국어 뜻' : '영영 풀이'}</h3>
+        <div className="dict-destination">
+          {lib.books.length > 1 && <select aria-label="저장할 단어장" value={bookId} onChange={e => setBookId(e.target.value)}>
+            {lib.books.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>}
+          <button type="button" className="btn primary" onClick={collect} disabled={pending}
+            title="모든 품사와 뜻을 함께 담아요"><Plus size={17} />단어 담기</button>
+        </div>
+      </div>}
+      {entry.senses.length > 0 ? <Definitions senses={entry.senses} term={term} pairs={data?.pairsByExample} /> :
+        english.length > 0 ? <Definitions senses={english} term={term} english /> :
+        loaded && !pending && <button className="btn" onClick={() => onCreate(term)}>직접 단어 추가</button>}
       {related('유의어', entry.synonyms)}
       {related('반의어', entry.antonyms)}
     </section>}
@@ -101,13 +112,11 @@ function SearchResult({ term, data, lib, onAdd, onBook, onTerm, featured }: Omit
     {loaded && !pending && !hasMeanings && !examples.length && !roots.length && <div className="panel dict-empty">
       <SearchX size={30} /><h2>‘{term}’ 검색 결과가 없어요.</h2>
       <p>철자를 확인하거나 단어의 기본형으로 검색해 보세요.</p>
-      <button className="btn" onClick={() => onAdd({ term, phonetic: '', part: '기타', meaning: '', example: '', translation: '' })}>직접 단어 추가</button>
+      <button className="btn" onClick={() => onCreate(term)}>직접 단어 추가</button>
     </div>}
-    {!!examples.length && <Examples pairs={examples} term={term} onPick={({example, translation}) =>
-      onAdd({term, phonetic, part: primary[0]?.part ?? '기타',
-        meaning: primary[0]?.meaning ?? '', example, translation, options: primary})} />}
-    {english.length > 0 && <section className="panel dict-block">
-      <h3>영영 풀이</h3><Definitions senses={english} english {...actions} korean={entry.senses} />
+    {!!examples.length && <Examples pairs={examples} term={term} />}
+    {entry.senses.length > 0 && english.length > 0 && <section className="panel dict-block">
+      <h3>영영 풀이</h3><Definitions senses={english} term={term} english />
     </section>}
   </>
 }
@@ -117,6 +126,8 @@ const popular = ['appreciate', 'bank', 'happy', 'serendipity', 'look up']
 
 export function Dictionary({ term: value, onTerm, temporary, ...props }: Props) {
   const term = clean(value)
+  const [target, setTarget] = useState(props.active)
+  const bookId = props.lib.books.find(b => b.id === target)?.id ?? props.lib.books[0].id
   const historyKey = 'vocanote.dictionary.recent.v1'
   const [recent, setRecent] = useState<string[]>(() => temporary ? [] : recentWords(historyKey))
   const [data, setData] = useState<Data>()
@@ -160,7 +171,8 @@ export function Dictionary({ term: value, onTerm, temporary, ...props }: Props) 
           <strong>{word}</strong><span>{previewMeaning(data!, word, term)}</span><ChevronRight size={17} />
         </button>)}
       </section> : isEnglish(selected) ?
-      <SearchResult key={(term ? 'query-' : 'today-') + selected} {...props} data={data} term={selected} onTerm={choose} featured={!term} />
+      <SearchResult key={(term ? 'query-' : 'today-') + selected} {...props} data={data} term={selected}
+        bookId={bookId} setBookId={setTarget} onTerm={choose} featured={!term} />
       : <p className="panel dict-empty" role="alert">영어 단어나 한국어 뜻으로 검색해 주세요.</p>}
     {!term && <section className="dict-explore">
       <h2>이런 단어는 어때요?</h2>

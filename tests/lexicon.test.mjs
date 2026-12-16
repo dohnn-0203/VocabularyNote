@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { combine, combineDetails, findMatches, isEnglish, loadData, lookupFor, parseData, previewMeaning } from '../src/dictionary/lookup.ts'
 import { loadDetail, parseDetail, readPack } from '../src/dictionary/lexicon.ts'
-import { enrichWord, withSenses } from '../src/senses.ts'
-import { chosenSenses, meaningGroups } from '../src/dictionary/selection.ts'
+import { collectWord, withSenses } from '../src/senses.ts'
 import { questionsFor, isCorrect } from '../src/quiz.ts'
 import { emptyLibrary, parseLibrary, parts, splitMeanings } from '../src/model.ts'
 import { lexicons } from '../tools/lexicon-assets.mjs'
@@ -40,38 +39,52 @@ test('all 10,000 distinct ranked entries open with a tagged Korean gloss, exampl
   for (const word of ['two', 'plant', 'material', 'book', 'charge', 'adapt', 'above']) assert.ok(seen.has(word))
 })
 
-test('picking one gloss per part preserves both pairs and grades only the selected meanings', () => {
-  const { senses } = lookupFor('material', [], data)
-  const groups = meaningGroups(senses)
-  const keys = groups.flatMap((group, i) => group.choices.map((_, j) => i + '-' + j))
-  assert.deepEqual(chosenSenses(groups, new Set()), [])
-  assert.deepEqual(chosenSenses(groups, new Set(keys)), senses)
-  const picked = chosenSenses(groups, new Set(['0-1', '2-1']))
-  assert.deepEqual(picked.map(s => [s.part, s.meaning]), [['명사', '물질'], ['형용사', '물질의']])
-  assert.equal(picked[0].example, senses[0].example)
-  assert.equal(picked[1].translation, senses[2].translation)
-  assert.equal(senses[0].meaning, '재료, 물질, 원료')
-  const word = withSenses({ id: 'chosen', term: 'material', bookId: 'test', phonetic: '',
-    known: true, wrong: false, starred: true }, picked)
-  const saved = parseLibrary(JSON.stringify({ ...emptyLibrary(), books: [{id:'test', name:'test', color:0}], words:[word] }))
-  const [q] = questionsFor(saved.words, saved.words, 1, { format:'typing', target:'meaning' })
-  for (const answer of ['물질', '물질의']) assert.ok(isCorrect(q, answer))
-  for (const answer of ['재료', '자료', '물질적인']) assert.equal(isCorrect(q, answer), false)
-  const more = { phonetic: '', senses: chosenSenses(groups, new Set(['1-0'])) }
-  const merged = enrichWord(saved.words[0], more)
-  assert.equal(merged.id, 'chosen')
-  assert.ok(merged.known && merged.starred && merged.senses.length === 3)
-  assert.equal(enrichWord(merged, more), merged)
+test('collecting material saves all parts and examples and accepts each gloss in a quiz', () => {
+  const lib = emptyLibrary()
+  const entry = lookupFor('material', [], data)
+  const word = collectWord([], lib.books[0].id, 'material', entry)
+  const saved = parseLibrary(JSON.stringify({ ...lib, words: [word] }))
+  assert.deepEqual(saved.words[0].senses, entry.senses)
+  assert.equal(word.phonetic, entry.phonetic)
+  assert.ok(word.senses.length > 3)
+  assert.deepEqual([...new Set(word.senses.map(s => s.part))], ['명사', '형용사'])
+  const [q] = questionsFor(saved.words, saved.words, 1, { format: 'typing', target: 'meaning' })
+  for (const answer of ['재료', '물질', '원료', '자료', '물질적인', '물질의', '중요한', '중대한']) {
+    assert.ok(isCorrect(q, answer), answer)
+  }
+  assert.equal(isCorrect(q, '모래'), false)
 })
 
-test('selection can distinguish identical glosses and recombine a partial group in source order', () => {
-  const groups = meaningGroups([
-    { part: '명사', meaning: '달리기, 경주, 질주', example: 'A short race.', translation: '짧은 경주.' },
-    { part: '동사', meaning: '달리기', example: '', translation: '' },
-  ])
-  const picked = chosenSenses(groups, new Set(['0-2','0-0']))
-  assert.deepEqual(picked, [{ ...groups[0].sense, meaning: '달리기, 질주' }])
-  assert.equal(chosenSenses(groups, new Set(['1-0']))[0].part, '동사')
+test('recollecting expands a partial synonym, preserves personal edits and never changes another book', () => {
+  const entry = lookupFor('material', [], data)
+  const partial = { ...entry.senses[0], meaning: '물질' }
+  const personal = { part: '명사', meaning: '직물', example: 'Soft material.', translation: '부드러운 직물.' }
+  const previous = withSenses({ id: 'saved', term: 'Material', bookId: 'a', phonetic: 'custom',
+    known: true, wrong: true, starred: true }, [partial, personal, { ...partial, meaning: '원료' }])
+  const other = collectWord([previous], 'b', 'material', entry)
+  assert.notEqual(other.id, previous.id)
+  assert.equal(other.bookId, 'b')
+  assert.deepEqual(other.senses, entry.senses)
+  const updated = collectWord([other, previous], 'a', 'material', entry)
+  for (const k of ['id', 'term', 'bookId', 'known', 'wrong', 'starred', 'phonetic']) assert.equal(updated[k], previous[k])
+  assert.deepEqual(updated.senses, [entry.senses[0], personal, ...entry.senses.slice(1)])
+  assert.equal(previous.senses[0].meaning, '물질')
+  assert.equal(collectWord([updated], 'a', 'material', entry), updated)
+})
+
+test('one action keeps every definition even if the display is filtered, collapsed or the summary is long', () => {
+  const entry = lookupFor('run', [], data)
+  const lib = emptyLibrary()
+  const first = collectWord([], lib.books[0].id, 'run', entry)
+  assert.ok(first.senses.some(s => s.part === '명사'))
+  assert.deepEqual(first.senses, entry.senses)
+  const long = { phonetic: '', senses: Array.from({ length: 25 }, (_, i) => ({
+    part: '동사', meaning: 'a detailed definition ' + i, example: 'sentence ' + i, translation: '',
+  })) }
+  const second = collectWord([first], lib.books[0].id, 'test', long)
+  const saved = parseLibrary(JSON.stringify({ ...lib, words: [first, second] }))
+  assert.deepEqual(saved.words[1].senses, long.senses)
+  assert.equal(collectWord(saved.words, second.bookId, 'test', long), saved.words[1])
 })
 
 test('short spellings and different parts of speech keep distinct examples', () => {

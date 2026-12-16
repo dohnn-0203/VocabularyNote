@@ -1,4 +1,4 @@
-import { allMeanings, normalize, parts, sensesOf, splitMeanings, type Sense, type Word } from './model.ts'
+import { allMeanings, newId, normalize, parts, sensesOf, splitMeanings, type Sense, type Word } from './model.ts'
 
 export type Vocabulary = { phonetic: string, senses: Sense[] }
 export const spelling = (value: string) => normalize(value).replaceAll('’', "'")
@@ -68,6 +68,27 @@ export function enrichWord(word: Word, entry: Vocabulary, completeEntry = false)
   const phonetic = word.phonetic || entry.phonetic
   if (phonetic === word.phonetic && JSON.stringify(next) === JSON.stringify(rows)) return word
   return withSenses({ ...word, phonetic }, next)
+}
+
+// The dictionary saves the entire entry, independent of the visible page or part filter.
+export function collectWord(words: Word[], bookId: string, term: string, entry: Vocabulary, starred = false): Word {
+  const same = words.find(w => w.bookId === bookId && spelling(w.term) === spelling(term))
+  if (!same) {
+    const senses = mergeSenses([], entry.senses)
+    return withSenses({ ...senses[0], term, bookId, phonetic: entry.phonetic, id: newId(),
+      known: false, wrong: false, starred }, senses)
+  }
+  const previous = same.senses
+  if (!previous) return enrichWord(same, entry)
+
+  // v0.7.0 could save synonyms separately with the same example. Rejoin those rows.
+  const rows = previous.map(row => {
+    const full = entry.senses.find(s => s.part === row.part && s.example === row.example &&
+      s.translation === row.translation && includesSense([s], row) && !includesSense([row], s))
+    return full ? { ...row, meaning: full.meaning } : row
+  })
+  const expanded = rows.some((row, i) => row !== previous[i])
+  return enrichWord(expanded ? withSenses(same, mergeSenses([], rows)) : same, entry)
 }
 
 // Optional locally selected supplement. It cannot create books or change any progress fields.

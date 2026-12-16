@@ -29,19 +29,14 @@ export function EditBook({ book, books, onSave, onClose }: Close & {
   </Modal>
 }
 
-export type WordPreset = Sense & Pick<Word, 'term' | 'phonetic' | 'senses'> & {
-  options?: Pick<Word, 'meaning' | 'part'>[],
-}
 const blank: Sense = { part: '기타', meaning: '', example: '', translation: '' }
 
-export function EditWord({ word, active, lib, onSave, onClose, prefill, preset }: Close & {
-  word?: Word, active: string, lib: Library, onSave: (w: Word) => void, prefill: string, preset?: WordPreset,
+export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close & {
+  word?: Word, active: string, lib: Library, onSave: (w: Word) => void, prefill: string,
 }) {
-  const { options, ...fields } = preset ?? {}
   const [draft, set] = useState<Word>(() => word ?? {
     ...blank, id: newId(), term: prefill.slice(0, 100), phonetic: '',
     bookId: lib.books.find(b => b.id === active)?.id ?? lib.books[0].id, known: false, starred: active === 'stars', wrong: false,
-    ...fields,
   })
   const [rows, setRows] = useState(() => sensesOf(draft))
   const [message, setMessage] = useState('')
@@ -82,7 +77,7 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill, preset }
     }
     onSave(withSenses({ ...draft, sample: false, term: draft.term.trim(), phonetic }, entry.senses))
   }
-  return <Modal title={word ? '단어 수정' : preset ? '단어장에 담기' : '단어 추가'} onClose={onClose} className="word-editor">
+  return <Modal title={word ? '단어 수정' : '단어 추가'} onClose={onClose} className="word-editor">
     <form onSubmit={submit}>
       <label>단어장<select value={draft.bookId} onChange={e => set({ ...draft, bookId: e.target.value })}>
         {lib.books.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -102,16 +97,6 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill, preset }
         {!word && same && <p className="hint merge-note">이미 담은 단어예요. 기존 뜻과 학습 기록을 유지하고 새 내용만 합쳐요.</p>}
         {word?.originalMeaning !== undefined && <label>이전에 적은 뜻 <small>퀴즈 정답에 포함</small>
           <input value={draft.originalMeaning ?? ''} maxLength={250} onChange={e => set({ ...draft, originalMeaning: e.target.value || undefined })} />
-        </label>}
-        {options && options.length > 1 && <label>예문에 맞는 뜻 고르기
-          <select value={options.findIndex(s => s.meaning === rows[0].meaning && s.part === rows[0].part)}
-            onChange={e => {
-              const choice = options[Number(e.target.value)]
-              if (choice) update(0, { part: choice.part, meaning: choice.meaning })
-            }}>
-            <option value="-1" disabled>직접 입력한 뜻</option>
-            {options.map((s, i) => <option key={i} value={i}>[{s.part}] {s.meaning}</option>)}
-          </select>
         </label>}
         {rows.map((s, i) => <fieldset className="edit-sense" key={i} aria-label={'뜻 ' + (i + 1)}>
           <div className="sense-top"><b>뜻 {i + 1}</b>

@@ -14,7 +14,7 @@ import { Header, Hero, Sidebar, type Page } from './Navigation'
 import { Dictionary } from './dictionary/Dictionary'
 import { WordList } from './WordList'
 import { PhotoImport } from './photo/PhotoImport'
-import { EditBook, EditWord, GoalDialog, Settings, type WordPreset } from './Editors'
+import { EditBook, EditWord, GoalDialog, Settings } from './Editors'
 import { QuizOptions, Study } from './Study'
 import type { Session } from './Study'
 import { History } from './History'
@@ -23,7 +23,7 @@ import { version } from '../package.json'
 type Dialog =
   | { type: 'drawer' | 'settings' | 'goal' | 'admin' | 'photo' }
   | { type: 'quiz', current?: Word[] }
-  | { type: 'editWord', word?: Word, preset?: WordPreset }
+  | { type: 'editWord', word?: Word, term?: string }
   | { type: 'editBook', book?: Book }
   | { type: 'deleteBook', book: Book }
   | { type: 'deleteWord', word: Word }
@@ -229,7 +229,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
       <main>
         <AccountBar session={session} onLogin={onLogin} />
         {page === 'dictionary' ? <Dictionary term={lookup} onTerm={setLookup} lib={lib} temporary={guest || !!session?.member}
-          onAdd={preset => setDialog({ type: 'editWord', preset })} onBook={choose} />
+          active={group} onSave={saveWord} onCreate={term => setDialog({ type: 'editWord', term })} onBook={choose} />
         : page === 'history' ? <History lib={lib} editGoal={openGoal} /> : <>
           <Hero book={book} title={title} total={selected.length} learned={learned} words={visible}
             edit={() => setDialog({ type: 'editBook', book })} remove={() => book && setDialog({ type: 'deleteBook', book })}
@@ -259,7 +259,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
       setSort('최신순')
       notify('단어 ' + words.length + '개를 추가했어요.')
     }} />}
-    {dialog?.type === 'editWord' && <EditWord word={dialog.word} preset={dialog.preset} active={group} lib={lib} onSave={saveWord} onClose={close} prefill={query} />}
+    {dialog?.type === 'editWord' && <EditWord word={dialog.word} active={group} lib={lib} onSave={saveWord} onClose={close} prefill={dialog.term ?? query} />}
     {dialog?.type === 'deleteBook' && <Confirm title="단어장을 삭제할까요?" accept="삭제" onClose={close}
       message={`‘${dialog.book.name}’ 단어장(단어 ${lib.words.filter(w => w.bookId === dialog.book.id).length}개)을 삭제하면 되돌릴 수 없어요.` +
         (lib.books.length === 1 ? ' 마지막 단어장이므로 빈 ‘내 단어장’이 새로 생겨요.' : '')}
