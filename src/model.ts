@@ -4,7 +4,8 @@ export const groups: Record<string, string> = { all: '전체 단어', stars: '�
 export const sortNames = ['최신순', '오래된순', '알파벳순', '무작위순'] as const
 export type Sort = typeof sortNames[number]
 export type Filter = '전체' | '미암기' | '암기 완료'
-export type Book = { id: string, name: string, color: number, sample?: boolean }
+export type Folder = { id: string, name: string }
+export type Book = { id: string, name: string, color: number, sample?: boolean, folderId?: string }
 export type Sense = { part: string, meaning: string, example: string, translation: string }
 export type Word = Sense & {
   id: string, bookId: string, term: string, phonetic: string, senses?: Sense[], originalMeaning?: string,
@@ -12,7 +13,7 @@ export type Word = Sense & {
 }
 export type Day = { studied: string[], correct: number, answers: number }
 export type Library = {
-  version: 1, books: Book[], words: Word[], days: Record<string, Day>,
+  version: 1, books: Book[], folders?: Folder[], words: Word[], days: Record<string, Day>,
   goal: number, name: string, speed: number,
 }
 export const key = 'vocanote.library.v1'
@@ -126,10 +127,20 @@ export function parseLibrary(json: string): Library {
   if (!isObject(v) || v.version !== 1 || !Array.isArray(v.books) || !v.books.length ||
     !Array.isArray(v.words) || !isObject(v.days) || !count(v.goal) || !v.goal || v.goal > 999 ||
     !required(v.name, 20) || ![0.75, 1, 1.25].includes(Number(v.speed)) || typeof v.speed !== 'number') throw invalid
+  const folders = new Set<string>()
+  if (v.folders !== undefined) {
+    if (!Array.isArray(v.folders)) throw invalid
+    for (const f of v.folders) {
+      if (!isObject(f) || typeof f.id !== 'string' || !required(f.id, 100) || folders.has(f.id) ||
+        !required(f.name, 40) || f.folderId !== undefined) throw invalid
+      folders.add(f.id)
+    }
+  }
   const books = new Set<string>(), words = new Set<string>()
   for (const b of v.books) {
     if (!isObject(b) || typeof b.id !== 'string' || !required(b.id, 100) || books.has(b.id) ||
-      b.id in groups || !required(b.name, 40) || !count(b.color) || b.color >= colors.length) throw invalid
+      b.id in groups || !required(b.name, 40) || !count(b.color) || b.color >= colors.length ||
+      (b.folderId !== undefined && (typeof b.folderId !== 'string' || !folders.has(b.folderId)))) throw invalid
     if (b.sample === undefined && b.id.startsWith('book-')) b.sample = true
     books.add(b.id)
   }

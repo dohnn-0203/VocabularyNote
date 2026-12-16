@@ -6,21 +6,28 @@ import { Enrich } from './dictionary/Enrich'
 import { lookupFor, loadData } from './dictionary/lookup'
 import { enrichWord, mergeSenses, spelling, withSenses } from './senses'
 import { Confirm, Modal } from './ui'
+import { BookOptions, FolderField } from './OrganizeDialogs'
+import { bookPath, matchingBooks } from './organize'
 
 type Close = { onClose: () => void }
-export function EditBook({ book, books, onSave, onClose }: Close & {
-  book?: Book, books: Book[], onSave: (b: Book) => void,
+export function EditBook({ book, lib, folderId, onSave, onClose }: Close & {
+  book?: Book, lib: Library, folderId?: string, onSave: (b: Book) => void,
 }) {
+  const books = lib.books
+  const [folder, setFolder] = useState(book?.folderId ?? folderId ?? '')
+  const destination = lib.folders?.find(f => f.id === folder)?.id
   const [name, setName] = useState(book?.name ?? '')
   const [color, setColor] = useState(book?.color ?? books.length % colors.length)
   const exists = books.some(b => b.id !== book?.id && normalize(b.name) === normalize(name))
   return <Modal title={book ? '단어장 수정' : '새 단어장'} onClose={onClose} className="compact">
     <form onSubmit={e => {
       e.preventDefault()
-      if (!exists && name.trim()) onSave({ name: name.trim(), color, id: book?.id ?? newId(), sample: false })
+      if (!exists && name.trim()) onSave({ name: name.trim(), color, id: book?.id ?? newId(), sample: false,
+        ...(destination && { folderId: destination }) })
     }}>
       <label>단어장 이름<input data-initial-focus="true" required placeholder="예) 매일 외우는 단어" maxLength={40} value={name} onChange={e => setName(e.target.value)} /></label>
       {exists && <p className="error">이미 사용 중인 이름이에요.</p>}
+      <FolderField lib={lib} value={destination ?? ''} change={setFolder} />
       <fieldset><legend>표지 색상</legend><div className="palette">{colors.map((c, i) =>
         <button type="button" key={c} aria-label={['보라색', '파란색', '초록색', '주황색', '분홍색', '회색'][i]} aria-pressed={i === color}
           style={{ background: c }} onClick={() => setColor(i)}>{i === color && <Check size={21} />}</button>)}</div></fieldset>
@@ -42,6 +49,7 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close 
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const same = lib.words.find(w => w.id !== draft.id && w.bookId === draft.bookId && spelling(w.term) === spelling(draft.term))
+  const elsewhere = matchingBooks(lib, draft.term, draft.id).filter(b => b.id !== draft.bookId)
   const collision = !!word && !!same && (word.bookId !== draft.bookId || spelling(word.term) !== spelling(draft.term))
   const invalid = collision || loading || !draft.term.trim() || rows.some(s => !splitMeanings(s.meaning).length) ||
     !lib.books.some(b => b.id === draft.bookId)
@@ -80,7 +88,7 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close 
   return <Modal title={word ? '단어 수정' : '단어 추가'} onClose={onClose} className="word-editor">
     <form onSubmit={submit}>
       <label>단어장<select value={draft.bookId} onChange={e => set({ ...draft, bookId: e.target.value })}>
-        {lib.books.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+        <BookOptions lib={lib} />
       </select></label>
       <fieldset disabled={loading} className="sense-fields">
         <div className="term-fields">
@@ -95,6 +103,7 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close 
         {message && <p className="hint" role="status">{message}</p>}
         {collision && <p className="error">선택한 단어장에 이미 있는 단어예요. 기존 단어를 수정해 주세요.</p>}
         {!word && same && <p className="hint merge-note">이미 담은 단어예요. 기존 뜻과 학습 기록을 유지하고 새 내용만 합쳐요.</p>}
+        {elsewhere.length > 0 && <p className="hint merge-note" role="status">다른 단어장에도 있어요. {elsewhere.map(b => bookPath(lib, b)).join(', ')}</p>}
         {word?.originalMeaning !== undefined && <label>이전에 적은 뜻 <small>퀴즈 정답에 포함</small>
           <input value={draft.originalMeaning ?? ''} maxLength={250} onChange={e => set({ ...draft, originalMeaning: e.target.value || undefined })} />
         </label>}

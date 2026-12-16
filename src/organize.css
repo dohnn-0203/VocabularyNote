@@ -1,0 +1,80 @@
+.book-shelf .books-header { margin: 12px 0 5px; padding: 10px 0 0 10px; gap: 1px }
+.book-shelf .books-header h2 { margin-right: auto }
+.book-shelf .icon { margin: 0; width: 32px; height: 36px }
+.book-shelf .notebooks { gap: 2px }
+.book-shelf .book-link { flex: 1; min-width: 0; height: auto; min-height: 64px; gap: 9px; padding: 9px 8px }
+.book-link .shelf-details { display: block; flex: 1; min-width: 0 }
+.shelf-details b, .folder-toggle span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 645 }
+.nav-item .shelf-details small { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin: 1px 0 4px; color: #6c7489 }
+.shelf-details em { font-style: normal; color: var(--accent); font-weight: 670 }
+.shelf-details .track { display: block; height: 4px; background: #e7e8f3 }
+.shelf-details .track span { display: block; height: 100%; background: #8572f5; border-radius: 8px }
+.shelf-entry, .folder-title { display: flex; align-items: center; border-radius: 10px; position: relative }
+.shelf-entry:has([aria-current]) { background: #eeebff }
+.shelf-entry .grip { margin-left: 1px; cursor: grab; color: #9ca2b6; touch-action: none; user-select: none; height: 48px; width: 27px }
+.shelf-entry .grip:active { cursor: grabbing }
+.shelf-entry.moving, .book-shelf .drop-folder { background: #ebe7ff; box-shadow: inset 0 0 0 1px #baaef8 }
+.shelf-entry.moving { opacity: .65 }
+.shelf-entry.insert-before::before, .shelf-entry.insert-after::after { position: absolute; content: ''; inset-inline: 0; height: 3px; background: var(--purple); border-radius: 3px; pointer-events: none }
+.shelf-entry.insert-before::before { top: -2px }
+.shelf-entry.insert-after::after { bottom: -2px }
+.drag-guide { color: #656e88; font-size: 13px; padding: 9px; word-break: keep-all; line-height: 1.6 }
+.shelf-folder { margin-top: 5px }
+.folder-title { padding: 0 1px; background: #f6f7fb }
+.folder-toggle { display: flex; align-items: center; min-width: 0; min-height: 39px; padding-left: 3px; gap: 4px; flex: 1; font-size: 14px; color: var(--body) }
+.folder-toggle svg, .folder-title .icon { flex-shrink: 0 }
+.folder-toggle svg:nth-child(2) { color: #7864e8; fill: #eae5ff }
+.folder-toggle[aria-expanded=false] svg:first-child { transform: rotate(-90deg) }
+.folder-toggle small { color: #737c92; margin-left: 1px; font-variant-numeric: tabular-nums }
+.shelf-folder .notebooks { margin: 4px 0 6px 10px; padding-left: 4px; border-left: 1px solid #e1e2ee }
+.folder-empty { min-height: 42px; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--accent); padding-left: 10px }
+.folder-choices { margin-top: 7px; padding: 6px 10px; max-height: 31dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px }
+.folder-choices label { padding: 10px 2px; overflow-wrap: anywhere }
+.folder-choices label + label { border-top: 1px solid var(--line) }
+.folder-choices svg { width: 16px; height: 18px }
+.folder-remove { font-size: 14px; min-height: 34px }
+.stored-in { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; font-size: 13px; color: #717a90; margin-bottom: 14px }
+.stored-in button { border-radius: 8px; background: var(--tint); color: var(--accent); padding: 6px 9px; font-weight: 580; overflow-wrap: anywhere }
+.word-tools, .bulk-bar { display: flex; align-items: center; padding: 9px 21px; gap: 7px; border-bottom: 1px solid var(--line); background: #fbfbfe }
+.word-tools button, .word-tools select, .bulk-bar button { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 570; color: #5f6980; min-height: 36px; border-radius: 9px; padding-inline: 11px; white-space: nowrap }
+.word-tools select { background: white; border: 1px solid #dfe2ec; margin-right: 6px; cursor: pointer; padding-inline: 9px 4px }
+.word-tools button:last-child { margin-left: auto; color: var(--accent) }
+.word-tools [aria-pressed=true], .word-tools button:hover, .bulk-bar button:hover:not(:disabled) { color: var(--accent); background: #ebe7ff }
+.bulk-bar { position: sticky; top: 76px; z-index: 5; background: #f3f1ff; border-color: #e2defd }
+.bulk-bar label { font-size: 14px; display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; color: var(--body); margin-right: auto }
+.bulk-bar b { font-variant-numeric: tabular-nums; color: var(--accent) }
+.bulk-bar button:not(:last-child) { background: white; color: var(--accent); border: 1px solid #ded8fe }
+.select-word { display: flex; align-items: center; justify-content: center; min-height: 36px; width: 34px; cursor: pointer }
+.select-word input, .bulk-bar input, .folder-choices input { accent-color: var(--purple); width: 18px; height: 18px; flex: none; margin: 0; cursor: pointer }
+.word-row.picked { background: #f8f6ff }
+.grid-view .word-row.picked { border-color: #a297f9 }
+.word-source { display: block; margin-bottom: 3px; color: #737c92; font-size: 12px; overflow-wrap: anywhere }
+.headword .hidden-meaning { max-width: 145px; padding: 10px 5px }
+.merge-note, .word-section .hidden-meaning { overflow-wrap: anywhere }
+@media (min-width: 901px) and (max-width: 1060px) {
+  .folder-title .icon { width: 25px }
+  .folder-toggle { gap: 3px }
+  .book-shelf .book-link { padding-inline: 6px; gap: 5px }
+}
+@media (max-width: 900px) {
+  .bulk-bar { top: 68px }
+  .drawer .book-shelf .icon { width: 36px; height: 42px }
+  .drawer .book-shelf .book-link { padding-inline: 9px }
+}
+@media (max-width: 630px) {
+  .word-tools, .bulk-bar { padding: 7px 11px; gap: 3px }
+  .bulk-bar { top: 60px }
+  .word-tools button, .word-tools select, .bulk-bar button { padding-inline: 7px; min-height: 39px; font-size: 13px; gap: 4px }
+  .word-tools select { padding-inline: 4px 1px; margin: 0 }
+  .word-tools button[aria-pressed] svg { display: none }
+  .bulk-bar label { font-size: 13px; gap: 6px }
+  .select-word { width: 32px }
+  .word-section .hidden-meaning { font-size: 13px; padding-inline: 4px; gap: 4px }
+  .word-tools [aria-pressed=false] { background: #f1f2f7 }
+}
+@media (max-width: 380px) {
+  .word-tools, .bulk-bar { padding-inline: 8px; justify-content: space-between }
+  .word-tools button, .bulk-bar button { padding-inline: 5px }
+  .word-tools button:last-child { margin-left: 0 }
+  .word-tools button:last-child svg, .bulk-bar button svg { display: none }
+}

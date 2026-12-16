@@ -6,7 +6,9 @@ import { canConnect } from './cloud/connection'
 import type { Session as CloudSession } from './cloud/auth'
 import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
-import type { Book, Filter, Library, Sort, Word } from './model'
+import type { Book, Filter, Folder, Library, Sort, Word } from './model'
+import { byPart, moveBook, removeFolder, saveFolder, transferPlan, transferWords, type Transfer } from './organize'
+import { EditFolder } from './OrganizeDialogs'
 import { emptyLibrary, filterWords, groups, key, localDate, parseLibrary, record, removeBook, selectWords, shuffle } from './model'
 import { questionsFor, type QuizMode } from './quiz'
 import { Confirm, Feedback, Modal } from './ui'
@@ -24,7 +26,8 @@ type Dialog =
   | { type: 'drawer' | 'settings' | 'goal' | 'admin' | 'photo' }
   | { type: 'quiz', current?: Word[] }
   | { type: 'editWord', word?: Word, term?: string }
-  | { type: 'editBook', book?: Book }
+  | { type: 'editBook', book?: Book, folderId?: string }
+  | { type: 'editFolder', folder?: Folder }
   | { type: 'deleteBook', book: Book }
   | { type: 'deleteWord', word: Word }
   | { type: 'study', session: Session }
@@ -80,7 +83,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
   const [filter, setFilter] = useState<Filter>('전체')
   const [sort, setSort] = useState<Sort>('최신순')
   const [order, setOrder] = useState<string[]>([])
-  const [hide, setHide] = useState(false)
+  const [part, setPart] = useState('')
   const [dialog, setDialog] = useState<Dialog>()
   const [toast, setToast] = useState<{ text: string }>()
   const [date, setDate] = useState(() => localDate())
@@ -132,13 +135,14 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
   const title = query ? '“' + query + '” 검색 결과' : book?.name ?? groups[group]
   const selected = selectWords(lib.words, group, query)
   const learned = selected.filter(w => w.known).length
-  const visible = filterWords(selected, filter, sort, order)
+  const matching = byPart(selected, part)
+  const visible = filterWords(matching, filter, sort, order)
   function changeSort(sort: Sort) {
     setSort(sort)
     if (sort === '무작위순') setOrder(shuffle(lib.words.map(w => w.id)))
   }
   function resetPage(next: Page) {
-    setPage(next); setSearch(''); setSearching(false); setFilter('전체')
+    setPage(next); setSearch(''); setSearching(false); setFilter('전체'); setPart('')
     close(); window.scrollTo(0, 0)
   }
   useEffect(() => {
@@ -157,10 +161,10 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
     resetPage(next)
   }
   function choose(id: string) {
-    setGroup(id); setHide(false); showPage('books')
+    setGroup(id); showPage('books')
   }
   function handleSearch(value: string) {
-    setSearch(value); setFilter('전체')
+    setSearch(value); setFilter('전체'); setPart('')
     if (value && page !== 'books') {
       window.history.replaceState(null, '', location.pathname + location.search)
       setPage('books')
@@ -175,13 +179,23 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
     setLib({ ...lib, books: existed ? lib.books.map(b => b.id === draft.id ? draft : b) : [...lib.books, draft] })
     choose(draft.id); notify(existed ? '단어장을 수정했어요.' : '새 단어장을 만들었어요.')
   }
+  function transfer(ids: Set<string>, mode: Transfer, destination: Book, create: boolean) {
+    const base = create ? { ...lib, books: [...lib.books, destination] } : lib
+    const next = transferWords(base, ids, destination.id, mode)
+    if (base === next) return
+    const count = transferPlan(lib.words, ids, destination.id).ready.length
+    setLib(next)
+    choose(destination.id)
+    setSort('최신순')
+    notify('단어 ' + count + '개를 ‘' + destination.name + '’에 ' + (mode === 'move' ? '옮겼어요.' : '복사했어요.'))
+  }
   function saveWord(w: Word) {
     const existing = lib.words.find(row => row.id === w.id)
     if (existing === w) { close(); notify('이미 같은 내용이 저장되어 있어요.'); return }
     const words = existing ? lib.words.map(row => row.id === w.id ? w : row) : [w, ...lib.words]
     setLib({ ...lib, words })
     if (page === 'dictionary') {
-      setGroup(w.bookId); setSort('최신순'); setHide(false); close()
+      setGroup(w.bookId); setSort('최신순'); close()
       notify('‘' + lib.books.find(b => b.id === w.bookId)?.name + '’에 담았어요.')
       return
     }
@@ -215,7 +229,13 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
     close(); notify('저장했어요.')
   }
   const sidebar = <Sidebar lib={lib} group={query || page !== 'books' ? '' : group} choose={choose} count={lib.days[date]?.studied.length ?? 0}
-    createBook={() => guest ? showPage('books') : setDialog({ type: 'editBook' })} editGoal={openGoal} />
+    createBook={folderId => guest ? showPage('books') : setDialog({ type: 'editBook', folderId })}
+    editFolder={folder => guest ? showPage('books') : setDialog({ type: 'editFolder', folder })}
+    reorder={(id, position) => {
+      if (guest) return
+      const next = moveBook(lib, id, position)
+      if (next !== lib) setLib(next)
+    }} editGoal={openGoal} />
   return <Feedback.Provider value={{ speed: lib.speed, notify }}>
     <Header account={<ProfileAccount session={session} onLogin={onLogin} onAdmin={() => setDialog({type:'admin'})} />} demo={guest} name={lib.name} page={page} showPage={showPage} onQuiz={() => setDialog({ type: 'quiz' })}
       onMenu={() => setDialog({ type: 'drawer' })} settings={settings} search={search} onSearch={handleSearch}
@@ -235,11 +255,12 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
             edit={() => setDialog({ type: 'editBook', book })} remove={() => book && setDialog({ type: 'deleteBook', book })}
             onCards={() => setDialog({ type: 'study', session: { mode: 'cards', words: visible } })}
             onQuiz={() => setDialog({ type: 'quiz', current: visible })} />
-          <WordList words={visible} total={selected.length} learned={learned} filter={filter} onFilter={setFilter}
+          <WordList key={group} lib={lib} words={visible} total={matching.length} learned={matching.filter(w => w.known).length}
+            part={part} onPart={setPart} filter={filter} onFilter={setFilter} onTransfer={transfer}
             onPhoto={() => setDialog({ type: 'photo' })}
             onLookup={term => { setLookup(term || query); showPage('dictionary') }}
-            sort={sort} onSort={changeSort} grid={grid} onGrid={setGrid} hide={hide} onHide={() => setHide(!hide)}
-            group={group} searching={!!query} onEdit={word => setDialog({ type: 'editWord', word })}
+            sort={sort} onSort={changeSort} grid={grid} onGrid={setGrid}
+            group={group} query={query} onEdit={word => setDialog({ type: 'editWord', word })}
             onCheck={w => w.known ? setLib({ ...lib, words: lib.words.map(x => x.id === w.id ? { ...x, known: false } : x) }) : answer(w, true, 'check')}
             onStar={w => setLib({ ...lib, words: lib.words.map(x => x.id === w.id ? { ...x, starred: !w.starred } : x) })}
             onDelete={word => setDialog({ type: 'deleteWord', word })} />
@@ -252,7 +273,17 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
     {dialog?.type === 'drawer' && <Modal title="단어장 목록" onClose={close} className="drawer">{sidebar}</Modal>}
     {dialog?.type === 'settings' && <Settings cloud={!!session} lib={lib} onSave={replaceLibrary} onClose={close} />}
     {dialog?.type === 'goal' && <GoalDialog goal={lib.goal} onSave={goal => { setLib({ ...lib, goal }); close() }} onClose={close} />}
-    {dialog?.type === 'editBook' && <EditBook book={dialog.book} books={lib.books} onSave={saveBook} onClose={close} />}
+    {dialog?.type === 'editBook' && <EditBook book={dialog.book} lib={lib} folderId={dialog.folderId} onSave={saveBook} onClose={close} />}
+    {dialog?.type === 'editFolder' && <EditFolder lib={lib} folder={dialog.folder}
+      onClose={close} onSave={(folder, ids) => {
+        setLib(saveFolder(lib, folder, ids))
+        close()
+        notify(dialog.folder ? '폴더를 수정했어요.' : '새 폴더를 만들었어요.')
+      }} onRemove={id => {
+        setLib(removeFolder(lib, id))
+        close()
+        notify('폴더만 삭제했어요. 단어장은 그대로 남아 있어요.')
+      }} />}
     {dialog?.type === 'photo' && !guest && <PhotoImport lib={lib} active={group} onClose={close} onSave={words => {
       setLib({ ...lib, words: [...words, ...lib.words] })
       choose(words[0].bookId)

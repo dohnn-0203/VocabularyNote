@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, ChevronRight, Clock3, Plus, SearchX, Sparkles, Star, X } from 'lucide-react'
 import type { Library, Word } from '../model'
 import { collectWord } from '../senses'
+import { BookOptions } from '../OrganizeDialogs'
+import { bookPath, matchingBooks } from '../organize'
 import { Speaker } from '../ui'
 import { loadDetail, type Detail } from './lexicon'
 import { clean, combineDetails, examplesFor, findMatches, isEnglish, isKorean, loadData, lookupFor, previewMeaning, type Data } from './lookup'
@@ -57,6 +59,7 @@ function SearchResult({ term, data, lib, active, bookId, setBookId, onSave, onCr
   const examples = general.filter(pair => !entry.senses.some(sense => sense.example === pair.example))
   const english = extra.english
   const stored = saved.find(w => w.bookId === bookId) ?? saved[0]
+  const locations = saved.length ? matchingBooks(lib, term) : []
   const phonetic = stored?.phonetic || entry.phonetic
   const senses = entry.senses.length ? entry.senses : english
   const hasMeanings = senses.length > 0
@@ -88,12 +91,14 @@ function SearchResult({ term, data, lib, active, bookId, setBookId, onSave, onCr
         <h3>{entry.senses.length ? '한국어 뜻' : '영영 풀이'}</h3>
         <div className="dict-destination">
           {lib.books.length > 1 && <select aria-label="저장할 단어장" value={bookId} onChange={e => setBookId(e.target.value)}>
-            {lib.books.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            <BookOptions lib={lib} />
           </select>}
           <button type="button" className="btn primary" onClick={collect} disabled={pending}
             title="모든 품사와 뜻을 함께 담아요"><Plus size={17} />단어 담기</button>
         </div>
       </div>}
+      {!!locations.length && <p className="stored-in">저장된 단어장 {locations.map(b =>
+        <button key={b.id} onClick={() => onBook(b.id)}>{bookPath(lib, b)}</button>)}</p>}
       {entry.senses.length > 0 ? <Definitions senses={entry.senses} term={term} pairs={data?.pairsByExample} /> :
         english.length > 0 ? <Definitions senses={english} term={term} english /> :
         loaded && !pending && <button className="btn" onClick={() => onCreate(term)}>직접 단어 추가</button>}

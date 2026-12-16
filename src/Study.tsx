@@ -4,6 +4,7 @@ import { inGroup, type Library, type Word } from './model'
 import { isCorrect, questionsFor, type Question, type QuizMode } from './quiz'
 import { Modal, Speaker } from './ui'
 import { Details } from './WordList'
+import { BookOptions } from './OrganizeDialogs'
 
 export type Session =
   | { mode: 'cards', words: Word[] }
@@ -206,7 +207,7 @@ export function QuizOptions({ lib, group, current, onStart, onClose }: {
         <label>출제 범위<select value={selection} onChange={e => setSelection(e.target.value)}>
           {current && <option value="">현재 목록</option>}
           <option value="all">전체 단어</option><option value="stars">즐겨찾기</option><option value="wrong">오답 노트</option>
-          {lib.books.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          <BookOptions lib={lib} />
         </select></label>
         <label>문제 수<select value={size} onChange={e => setSize(e.target.value)}>
           {[5, 10, 20, 30].map(n => <option key={n} value={n}>{n}문제</option>)}<option value="all">전체</option>
