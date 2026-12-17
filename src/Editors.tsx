@@ -8,6 +8,8 @@ import { enrichWord, mergeSenses, spelling, withSenses } from './senses'
 import { Confirm, Modal } from './ui'
 import { BookOptions, FolderField } from './OrganizeDialogs'
 import { bookPath, matchingBooks } from './organize'
+import { AnswerFields } from './QuizAnswers'
+import { answerError, withAnswers } from './quiz'
 
 type Close = { onClose: () => void }
 export function EditBook({ book, lib, folderId, onSave, onClose }: Close & {
@@ -46,12 +48,15 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close 
     bookId: lib.books.find(b => b.id === active)?.id ?? lib.books[0].id, known: false, starred: active === 'stars', wrong: false,
   })
   const [rows, setRows] = useState(() => sensesOf(draft))
+  const [terms, setTerms] = useState(draft.quizAnswers?.term ?? [])
+  const [meanings, setMeanings] = useState(draft.quizAnswers?.meaning ?? [])
+  const invalidAnswers = answerError(terms, 'term') || answerError(meanings, 'meaning')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const same = lib.words.find(w => w.id !== draft.id && w.bookId === draft.bookId && spelling(w.term) === spelling(draft.term))
   const elsewhere = matchingBooks(lib, draft.term, draft.id).filter(b => b.id !== draft.bookId)
   const collision = !!word && !!same && (word.bookId !== draft.bookId || spelling(word.term) !== spelling(draft.term))
-  const invalid = collision || loading || !draft.term.trim() || rows.some(s => !splitMeanings(s.meaning).length) ||
+  const invalid = !!invalidAnswers || collision || loading || !draft.term.trim() || rows.some(s => !splitMeanings(s.meaning).length) ||
     !lib.books.some(b => b.id === draft.bookId)
   function update(i: number, change: Partial<Sense>) {
     setRows(rows.map((row, index) => index === i ? { ...row, ...change } : row))
@@ -83,7 +88,8 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close 
       onSave(enrichWord(same, entry))
       return
     }
-    onSave(withSenses({ ...draft, sample: false, term: draft.term.trim(), phonetic }, entry.senses))
+    const edited = withAnswers(withAnswers(draft, 'term', terms), 'meaning', meanings)
+    onSave(withSenses({ ...edited, sample: false, term: draft.term.trim(), phonetic }, entry.senses))
   }
   return <Modal title={word ? '단어 수정' : '단어 추가'} onClose={onClose} className="word-editor">
     <form onSubmit={submit}>
@@ -125,6 +131,12 @@ export function EditWord({ word, active, lib, onSave, onClose, prefill }: Close 
             onChange={e => update(i, { translation: e.target.value })} maxLength={400} placeholder="한국어 해석을 입력하세요" /></label>}
         </fieldset>)}
         <button type="button" className="btn" onClick={() => setRows([...rows, blank])}><Plus size={17} />품사와 뜻 추가</button>
+        {word && <details className="extra-answers">
+          <summary>퀴즈 추가 정답 ({terms.length + meanings.length}개)</summary>
+          <AnswerFields target="term" values={terms} change={setTerms} />
+          <AnswerFields target="meaning" values={meanings} change={setMeanings} />
+        </details>}
+        {invalidAnswers && <p className="error">퀴즈 추가 정답을 확인해 주세요.</p>}
       </fieldset>
       <div className="save-senses"><button className="btn primary full" disabled={invalid}>
         {word ? '저장하기' : same ? '기존 단어에 합치기' : '추가하기'}

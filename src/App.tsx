@@ -10,7 +10,7 @@ import type { Book, Filter, Folder, Library, Sort, Word } from './model'
 import { byPart, moveBook, removeFolder, saveFolder, transferPlan, transferWords, type Transfer } from './organize'
 import { EditFolder } from './OrganizeDialogs'
 import { emptyLibrary, filterWords, groups, key, localDate, parseLibrary, record, removeBook, selectWords, shuffle } from './model'
-import { questionsFor, type QuizMode } from './quiz'
+import { questionsFor, reviseGrade, type QuizMode } from './quiz'
 import { Confirm, Feedback, Modal } from './ui'
 import { Header, Hero, Sidebar, type Page } from './Navigation'
 import { Dictionary } from './dictionary/Dictionary'
@@ -218,8 +218,7 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
     else setDialog({ type: 'goal' })
   }
   function settings() { setDialog({ type: 'settings' }) }
-  function answer(word: Word, success: boolean, mode: 'quiz' | 'cards' | 'check') {
-    const day = localDate()
+  function answer(word: Word, success: boolean, mode: 'quiz' | 'cards' | 'check', day = localDate()) {
     setDate(day)
     setLib(prev => record(prev, word.id, success, mode, day))
   }
@@ -301,7 +300,8 @@ export function App({ session, onLogin }: { session?: CloudSession, onLogin: Ope
       }} />}
     {dialog?.type === 'quiz' && <QuizOptions lib={lib} group={group} current={dialog.current} onStart={quiz} onClose={close} />}
     {dialog?.type === 'study' && <Study session={dialog.session} pool={lib.words} onClose={close}
-      onAnswer={(word, success) => answer(word, success, dialog.session.mode)} />}
+      onAnswer={(word, success, day) => answer(word, success, dialog.session.mode, day)}
+      onRevise={(word, day, before, after) => setLib(prev => reviseGrade(prev, word, day, before, after))} />}
     {toast && createPortal(<div className="toast" role="status">{toast.text}</div>,
       (dialog && document.querySelector('dialog[open]')) ?? document.body)}
   </Feedback.Provider>

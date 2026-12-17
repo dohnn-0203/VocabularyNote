@@ -7,7 +7,9 @@ export type Filter = '전체' | '미암기' | '암기 완료'
 export type Folder = { id: string, name: string }
 export type Book = { id: string, name: string, color: number, sample?: boolean, folderId?: string }
 export type Sense = { part: string, meaning: string, example: string, translation: string }
+export type QuizAnswers = { term?: string[], meaning?: string[] }
 export type Word = Sense & {
+  quizAnswers?: QuizAnswers,
   id: string, bookId: string, term: string, phonetic: string, senses?: Sense[], originalMeaning?: string,
   known: boolean, starred: boolean, wrong: boolean, sample?: boolean,
 }
@@ -151,6 +153,13 @@ export function parseLibrary(json: string): Library {
       typeof w.part !== 'string' || !parts.includes(w.part) ||
       ![w.starred, w.wrong, w.known].every(x => typeof x === 'boolean')) throw invalid
     if (w.originalMeaning !== undefined && !str(w.originalMeaning, 250)) throw invalid
+    if (w.quizAnswers !== undefined) {
+      if (!isObject(w.quizAnswers)) throw invalid
+      for (const [target, entries] of Object.entries(w.quizAnswers)) {
+        if ((target !== 'term' && target !== 'meaning') || !Array.isArray(entries) ||
+          !entries.every(value => required(value, target === 'term' ? 100 : 250))) throw invalid
+      }
+    }
     if (w.senses !== undefined && (!Array.isArray(w.senses) || !w.senses.length ||
       !w.senses.every(s => isObject(s) && typeof s.part === 'string' && parts.includes(s.part) &&
         required(s.meaning, 250) && str(s.example, 400) && str(s.translation, 400)))) throw invalid

@@ -50,7 +50,35 @@ body:has(dialog[open]) { overflow: hidden }
 .modal .quiz-modes label:has(:checked) { border-color: var(--purple); box-shadow: inset 0 0 0 .5px var(--purple); background: #f5f3ff; color: #5844d9 }
 .quiz-modes :checked + span { color: var(--accent) }
 .quiz-modes label:has(:focus-visible) { outline: 3px solid #b8afff; outline-offset: 2px }
-.quiz-options .form-pair { grid-template-columns: minmax(0,1fr) 120px }
+.quiz-options form, .extra-answers form { grid-template-columns: minmax(0,1fr) }
+.quiz-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px }
+.quiz-pair label { align-self: end }
+.quiz-pair small { white-space: nowrap }
+.quiz-options form > .primary { position: sticky; bottom: 8px; box-shadow: 0 0 0 8px white }
+.quiz-options :is(input, select) { scroll-margin-bottom: 70px }
+.quiz-available { align-self: end; line-height: 45px; color: var(--body); font-size: 14px; text-align: center; background: #f6f7fc; border-radius: 10px }
+.quiz-books { max-height: min(23dvh, 196px); overflow: auto; margin-top: 7px; border: 1px solid #dfe2ed; border-radius: 12px }
+.quiz-books label { padding: 9px 12px; min-height: 43px; overflow-wrap: anywhere }
+.quiz-books .quiz-folder { background: #f5f3ff; color: var(--accent) }
+.quiz-books .quiz-folder ~ label { padding-left: 30px }
+.quiz-books input, .quiz-books svg, .quiz-books small { flex: none }
+.quiz-books svg { width: 16px; height: 18px }
+.quiz-books label small { margin-left: auto }
+.quiz-books label:has(:checked) span { color: var(--accent) }
+.quiz-options .quiz-pair :is(select, input) { padding-inline: 9px }
+.extra-answers { padding: 0 14px; background: #f6f7fc; border-radius: 12px }
+.study .extra-answers { margin-top: 12px }
+.extra-answers summary { color: var(--accent); font-size: 14px; font-weight: 640; padding: 13px 0; cursor: pointer }
+.extra-answers form { gap: 10px; padding-bottom: 14px }
+.answer-fields { padding-bottom: 6px }
+.answer-fields > div { display: flex; gap: 6px; align-items: center }
+.answer-fields .icon { flex: none; color: var(--body) }
+.answer-fields .text-link { display: flex; gap: 4px; align-items: center; min-height: 40px; font-size: 14px }
+.answer-fields .error { margin-top: 6px }
+.study .flash-back h3 { font-size: 23px; margin: 0 }
+.study .flash-back .phonetic { margin: 0 0 6px }
+.study .flash-back .speaker { width: 34px; height: 34px }
+.extra-answers :is(input, button) { scroll-margin-bottom: 100px }
 .quiz-options .hint { font-size: 13px; margin: -6px 0 -8px }
 .study header { margin-bottom: 12px }
 .study-progress { display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 14px; font-weight: 560 }
